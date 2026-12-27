@@ -1,28 +1,10 @@
-// =====================================================
-// CONFIGURATION
-// =====================================================
-
-const API_BASE_URL =
-  "https://order-app.gemegypt.net/api";
-
-// Use this instead when testing against local Flask:
-//
-// const API_BASE_URL =
-//   "http://localhost:5000";
-
-
-const BLOG_PAGE_URL =
-  "./blog.html";
-
+const BLOG_PAGE_URL = "./blog.html";
 
 // =====================================================
 // STATE
 // =====================================================
 
-let contentToken =
-  sessionStorage.getItem(
-    "gem_content_token"
-  );
+let contentToken = sessionStorage.getItem("gem_content_token");
 
 let bloggers = [];
 
@@ -40,199 +22,102 @@ let editingEventLogo = "";
 
 let aboutContent = {};
 
-
 // =====================================================
 // HELPERS
 // =====================================================
 
 function createId() {
-
-  if (
-    window.crypto
-    &&
-    typeof crypto.randomUUID === "function"
-  ) {
+  if (window.crypto && typeof crypto.randomUUID === "function") {
     return crypto.randomUUID();
   }
 
-  return (
-    Date.now().toString()
-    +
-    "-"
-    +
-    Math.random()
-      .toString(36)
-      .substring(2)
-  );
+  return Date.now().toString() + "-" + Math.random().toString(36).substring(2);
 }
-
 
 // =====================================================
 // API REQUEST
 // =====================================================
 
-async function contentRequest(
-  path,
-  options = {}
-) {
-
+async function contentRequest(path, options = {}) {
   const headers = {
-    ...(options.headers || {})
+    ...(options.headers || {}),
   };
 
-
   if (contentToken) {
-
-    headers.Authorization =
-      `Bearer ${contentToken}`;
-
+    headers.Authorization = `Bearer ${contentToken}`;
   }
 
-
-  if (
-    options.body
-    &&
-    !(options.body instanceof FormData)
-    &&
-    !headers["Content-Type"]
-  ) {
-
-    headers["Content-Type"] =
-      "application/json";
-
+  if (options.body && !(options.body instanceof FormData) && !headers["Content-Type"]) {
+    headers["Content-Type"] = "application/json";
   }
-
 
   const fetchOptions = {
     ...options,
-    headers
+    redirect: "error",
+    signal: AbortSignal.timeout(60000),
+    headers,
   };
-
 
   if (!fetchOptions.cache) {
     fetchOptions.cache = "no-store";
   }
 
-
-  const response =
-    await fetch(
-      `${API_BASE_URL}${path}`,
-      fetchOptions
-    );
-
+  const response = await fetch(`${API_BASE_URL}${path}`, fetchOptions);
 
   let result = {};
 
-
   try {
-
-    result =
-      await response.json();
-
+    result = await response.json();
   } catch (_) {}
 
-
   if (!response.ok) {
-
-    if (
-      (
-        response.status === 401
-        ||
-        response.status === 403
-      )
-      &&
-      path !== "/content/login"
-    ) {
-
+    if ((response.status === 401 || response.status === 403) && path !== "/content/login") {
       logoutLocally();
-
     }
 
-
-    throw new Error(
-      result.message
-      ||
-      result.error
-      ||
-      `Request failed: ${response.status}`
-    );
-
+    throw new Error(result.message || result.error || `Request failed: ${response.status}`);
   }
-
 
   return result;
 }
-
 
 // =====================================================
 // LOGIN
 // =====================================================
 
-document
-  .getElementById(
-    "loginForm"
-  )
-  .addEventListener(
-    "submit",
-    async function(event) {
+document.getElementById("loginForm").addEventListener("submit", async function (event) {
+  event.preventDefault();
 
-      event.preventDefault();
+  const username = document.getElementById("loginUsername").value;
 
+  const password = document.getElementById("loginPassword").value;
 
-      const username =
-        document.getElementById(
-          "loginUsername"
-        ).value;
+  try {
+    const result = await contentRequest("/content/login", {
+      method: "POST",
 
+      body: JSON.stringify({
+        username,
+        password,
+      }),
+    });
 
-      const password =
-        document.getElementById(
-          "loginPassword"
-        ).value;
+    document.getElementById("loginPassword").value = "";
+    if (typeof result.access_token !== "string" || !result.access_token.trim())
+      throw Error("Login failed");
+    contentToken = result.access_token;
 
+    sessionStorage.setItem("gem_content_token", contentToken);
 
-      try {
+    await contentRequest("/content/check");
+    await openDashboard();
+  } catch (error) {
+    logoutLocally();
+    document.getElementById("loginPassword").value = "";
 
-        const result =
-          await contentRequest(
-            "/content/login",
-            {
-
-              method: "POST",
-
-              body: JSON.stringify({
-                username,
-                password
-              })
-
-            }
-          );
-
-
-        contentToken =
-          result.access_token;
-
-
-        sessionStorage.setItem(
-          "gem_content_token",
-          contentToken
-        );
-
-
-        await openDashboard();
-
-
-      } catch (error) {
-
-        showMessage(
-          error.message
-        );
-
-      }
-
-    }
-  );
-
+    showMessage(error.message);
+  }
+});
 
 // =====================================================
 // LOGOUT
@@ -243,58 +128,26 @@ document
 // It expires automatically after 8 hours.
 // =====================================================
 
-document
-  .getElementById(
-    "logoutButton"
-  )
-  .addEventListener(
-    "click",
-    function() {
-
-      logoutLocally();
-
-    }
-  );
-
+document.getElementById("logoutButton").addEventListener("click", function () {
+  logoutLocally();
+});
 
 function logoutLocally() {
-
-  sessionStorage.removeItem(
-    "gem_content_token"
-  );
-
+  sessionStorage.removeItem("gem_content_token");
 
   contentToken = null;
 
+  document.getElementById("dashboardView").classList.add("hidden");
 
-  document
-    .getElementById(
-      "dashboardView"
-    )
-    .classList.add(
-      "hidden"
-    );
-
-
-  document
-    .getElementById(
-      "loginView"
-    )
-    .classList.remove(
-      "hidden"
-    );
-
+  document.getElementById("loginView").classList.remove("hidden");
 }
-
 
 // =====================================================
 // OPEN DASHBOARD
 // =====================================================
 
 async function openDashboard() {
-
   try {
-
     await loadContact();
 
     await loadBloggers();
@@ -303,306 +156,127 @@ async function openDashboard() {
 
     await loadAbout();
 
-    document
-      .getElementById(
-        "loginView"
-      )
-      .classList.add(
-        "hidden"
-      );
+    document.getElementById("loginView").classList.add("hidden");
 
-
-    document
-      .getElementById(
-        "dashboardView"
-      )
-      .classList.remove(
-        "hidden"
-      );
-
-
+    document.getElementById("dashboardView").classList.remove("hidden");
   } catch (error) {
-
     logoutLocally();
 
-    showMessage(
-      error.message
-    );
-
+    showMessage(error.message);
   }
-
 }
-
 
 // =====================================================
 // VERIFY EXISTING SESSION
 // =====================================================
 
 async function restoreSession() {
-
   if (!contentToken) {
     return;
   }
 
-
   try {
-
-    await contentRequest(
-      "/content/check"
-    );
-
+    await contentRequest("/content/check");
 
     await openDashboard();
-
-
   } catch (error) {
-
     logoutLocally();
-
   }
-
 }
-
 
 // =====================================================
 // TABS
 // =====================================================
 
-document
-  .querySelectorAll(
-    ".tab-button"
-  )
-  .forEach(
-    button => {
+document.querySelectorAll(".tab-button").forEach((button) => {
+  button.addEventListener("click", function () {
+    document.querySelectorAll(".tab-button").forEach((item) => {
+      item.classList.remove("active");
+    });
 
-      button.addEventListener(
-        "click",
-        function() {
+    this.classList.add("active");
 
-          document
-            .querySelectorAll(
-              ".tab-button"
-            )
-            .forEach(
-              item => {
+    document.querySelectorAll(".panel").forEach((panel) => {
+      panel.classList.add("hidden");
+    });
 
-                item.classList.remove(
-                  "active"
-                );
-
-              }
-            );
-
-
-          this.classList.add(
-            "active"
-          );
-
-
-          document
-            .querySelectorAll(
-              ".panel"
-            )
-            .forEach(
-              panel => {
-
-                panel.classList.add(
-                  "hidden"
-                );
-
-              }
-            );
-
-
-          document
-            .getElementById(
-              this.dataset.tab
-            )
-            .classList.remove(
-              "hidden"
-            );
-
-        }
-      );
-
-    }
-  );
-
+    document.getElementById(this.dataset.tab).classList.remove("hidden");
+  });
+});
 
 // =====================================================
 // CONTACT - LOAD
 // =====================================================
 
 async function loadContact() {
+  const result = await contentRequest("/content/editor/contact");
 
-  const result =
-    await contentRequest(
-      "/content/editor/contact"
-    );
+  const data = result.data || {};
 
+  document.getElementById("sectionTitle").value = data.section_title || "";
 
-  const data =
-    result.data || {};
+  document.getElementById("locationText").value = data.location_text || "";
 
+  document.getElementById("contactEmailEditor").value = data.email || "";
 
-  document.getElementById(
-    "sectionTitle"
-  ).value =
-    data.section_title || "";
+  document.getElementById("phoneText").value = data.phone_text || "";
 
+  document.getElementById("followTitle").value = data.follow_title || "";
 
-  document.getElementById(
-    "locationText"
-  ).value =
-    data.location_text || "";
+  document.getElementById("facebookUrl").value = data.facebook_url || "";
 
+  document.getElementById("instagramUrl").value = data.instagram_url || "";
 
-  document.getElementById(
-    "contactEmailEditor"
-  ).value =
-    data.email || "";
-
-
-  document.getElementById(
-    "phoneText"
-  ).value =
-    data.phone_text || "";
-
-
-  document.getElementById(
-    "followTitle"
-  ).value =
-    data.follow_title || "";
-
-
-  document.getElementById(
-    "facebookUrl"
-  ).value =
-    data.facebook_url || "";
-
-
-  document.getElementById(
-    "instagramUrl"
-  ).value =
-    data.instagram_url || "";
-
-
-  document.getElementById(
-    "tiktokUrl"
-  ).value =
-    data.tiktok_url || "";
-
+  document.getElementById("tiktokUrl").value = data.tiktok_url || "";
 }
-
 
 // =====================================================
 // CONTACT - SAVE
 // =====================================================
 
-document
-  .getElementById(
-    "contactFormEditor"
-  )
-  .addEventListener(
-    "submit",
-    async function(event) {
+document.getElementById("contactFormEditor").addEventListener("submit", async function (event) {
+  event.preventDefault();
 
-      event.preventDefault();
+  try {
+    await contentRequest("/content/editor/contact", {
+      method: "PUT",
 
+      body: JSON.stringify({
+        section_title: document.getElementById("sectionTitle").value,
 
-      try {
+        location_text: document.getElementById("locationText").value,
 
-        await contentRequest(
-          "/content/editor/contact",
-          {
+        email: document.getElementById("contactEmailEditor").value,
 
-            method: "PUT",
+        phone_text: document.getElementById("phoneText").value,
 
-            body: JSON.stringify({
+        follow_title: document.getElementById("followTitle").value,
 
-              section_title:
-                document.getElementById(
-                  "sectionTitle"
-                ).value,
+        facebook_url: document.getElementById("facebookUrl").value,
 
-              location_text:
-                document.getElementById(
-                  "locationText"
-                ).value,
+        instagram_url: document.getElementById("instagramUrl").value,
 
-              email:
-                document.getElementById(
-                  "contactEmailEditor"
-                ).value,
+        tiktok_url: document.getElementById("tiktokUrl").value,
+      }),
+    });
 
-              phone_text:
-                document.getElementById(
-                  "phoneText"
-                ).value,
-
-              follow_title:
-                document.getElementById(
-                  "followTitle"
-                ).value,
-
-              facebook_url:
-                document.getElementById(
-                  "facebookUrl"
-                ).value,
-
-              instagram_url:
-                document.getElementById(
-                  "instagramUrl"
-                ).value,
-
-              tiktok_url:
-                document.getElementById(
-                  "tiktokUrl"
-                ).value
-
-            })
-
-          }
-        );
-
-
-        showMessage(
-          "Contact information saved"
-        );
-
-
-      } catch (error) {
-
-        showMessage(
-          error.message
-        );
-
-      }
-
-    }
-  );
-
+    showMessage("Contact information saved");
+  } catch (error) {
+    showMessage(error.message);
+  }
+});
 
 // =====================================================
 // BLOGGERS - LOAD
 // =====================================================
 
 async function loadBloggers() {
+  const result = await contentRequest("/content/editor/bloggers");
 
-  const result =
-    await contentRequest(
-      "/content/editor/bloggers"
-    );
-
-
-  bloggers =
-    result.data || [];
-
+  bloggers = result.data || [];
 
   renderBloggers();
-
 }
-
 
 // =====================================================
 // BLOGGERS - SAVE COMPLETE ARRAY
@@ -614,1053 +288,468 @@ async function loadBloggers() {
 // We send the complete array to content.py.
 // =====================================================
 
-async function saveBloggers(
-  successMessage = null
-) {
+async function saveBloggers(successMessage = null) {
+  const result = await contentRequest("/content/editor/bloggers", {
+    method: "PUT",
 
-  const result =
-    await contentRequest(
-      "/content/editor/bloggers",
-      {
+    body: JSON.stringify({
+      bloggers,
+    }),
+  });
 
-        method: "PUT",
-
-        body: JSON.stringify({
-          bloggers
-        })
-
-      }
-    );
-
-
-  bloggers =
-    result.data || [];
-
+  bloggers = result.data || [];
 
   renderBloggers();
 
-
   if (successMessage) {
-
-    showMessage(
-      successMessage
-    );
-
+    showMessage(successMessage);
   }
-
 }
-
 
 // =====================================================
 // BLOGGERS - RENDER
 // =====================================================
 
 function renderBloggers() {
+  const container = document.getElementById("bloggersList");
 
-  const container =
-    document.getElementById(
-      "bloggersList"
-    );
+  container.replaceChildren();
 
+  bloggers.forEach((blogger) => {
+    const row = document.createElement("div");
 
-  container.innerHTML =
-    "";
+    row.className = "blogger-item";
 
-
-  bloggers.forEach(
-    blogger => {
-
-      const row =
-        document.createElement(
-          "div"
-        );
-
-
-      row.className =
-        "blogger-item";
-
-
-      if (!blogger.visible) {
-
-        row.classList.add(
-          "hidden-item"
-        );
-
-      }
-
-
-      // IMPORTANT:
-      // content.py uses "id", not "blogger_id"
-
-      row.dataset.id =
-        blogger.id;
-
-
-      // -----------------------------------------
-      // Drag handle
-      // -----------------------------------------
-
-      const drag =
-        document.createElement(
-          "div"
-        );
-
-
-      drag.className =
-        "drag-handle";
-
-
-      drag.textContent =
-        "☰";
-
-
-      // -----------------------------------------
-      // Image
-      // -----------------------------------------
-
-      const image =
-        document.createElement(
-          "img"
-        );
-
-
-      image.src =
-        resolveDashboardImage(
-          blogger.image_path
-        );
-
-
-      image.alt =
-        blogger.name;
-
-
-      // -----------------------------------------
-      // Blogger information
-      // -----------------------------------------
-
-      const info =
-        document.createElement(
-          "div"
-        );
-
-
-      const name =
-        document.createElement(
-          "div"
-        );
-
-
-      name.className =
-        "blogger-name";
-
-
-      name.textContent =
-        blogger.name;
-
-
-      const url =
-        document.createElement(
-          "div"
-        );
-
-
-      url.className =
-        "blogger-url";
-
-
-      url.textContent =
-        blogger.instagram_url;
-
-
-      info.appendChild(
-        name
-      );
-
-
-      info.appendChild(
-        url
-      );
-
-
-      // -----------------------------------------
-      // Visibility
-      // -----------------------------------------
-
-      const visibility =
-        document.createElement(
-          "label"
-        );
-
-
-      visibility.className =
-        "visibility";
-
-
-      const checkbox =
-        document.createElement(
-          "input"
-        );
-
-
-      checkbox.type =
-        "checkbox";
-
-
-      checkbox.checked =
-        blogger.visible;
-
-
-      const visibilityText =
-        document.createElement(
-          "span"
-        );
-
-
-      visibilityText.textContent =
-        blogger.visible
-          ? "Visible"
-          : "Hidden";
-
-
-      checkbox.addEventListener(
-        "change",
-        async function() {
-
-          const oldValue =
-            blogger.visible;
-
-
-          blogger.visible =
-            checkbox.checked;
-
-
-          try {
-
-            await saveBloggers(
-              "Visibility updated"
-            );
-
-
-          } catch (error) {
-
-            blogger.visible =
-              oldValue;
-
-
-            renderBloggers();
-
-
-            showMessage(
-              error.message
-            );
-
-          }
-
-        }
-      );
-
-
-      visibility.appendChild(
-        checkbox
-      );
-
-
-      visibility.appendChild(
-        visibilityText
-      );
-
-
-      // -----------------------------------------
-      // Edit
-      // -----------------------------------------
-
-      const editButton =
-        document.createElement(
-          "button"
-        );
-
-
-      editButton.type =
-        "button";
-
-
-      editButton.className =
-        "action";
-
-
-      editButton.textContent =
-        "Edit";
-
-
-      editButton.addEventListener(
-        "click",
-        function() {
-
-          editBlogger(
-            blogger
-          );
-
-        }
-      );
-
-
-      // -----------------------------------------
-      // Delete
-      // -----------------------------------------
-
-      const deleteButton =
-        document.createElement(
-          "button"
-        );
-
-
-      deleteButton.type =
-        "button";
-
-
-      deleteButton.className =
-        "danger action";
-
-
-      deleteButton.textContent =
-        "Delete";
-
-
-      deleteButton.addEventListener(
-        "click",
-        function() {
-
-          deleteBlogger(
-            blogger
-          );
-
-        }
-      );
-
-
-      // -----------------------------------------
-      // Add everything to row
-      // -----------------------------------------
-
-      row.appendChild(
-        drag
-      );
-
-
-      row.appendChild(
-        image
-      );
-
-
-      row.appendChild(
-        info
-      );
-
-
-      row.appendChild(
-        visibility
-      );
-
-
-      row.appendChild(
-        editButton
-      );
-
-
-      row.appendChild(
-        deleteButton
-      );
-
-
-      container.appendChild(
-        row
-      );
-
+    if (!blogger.visible) {
+      row.classList.add("hidden-item");
     }
-  );
 
+    // IMPORTANT:
+    // content.py uses "id", not "blogger_id"
+
+    row.dataset.id = blogger.id;
+
+    // -----------------------------------------
+    // Drag handle
+    // -----------------------------------------
+
+    const drag = document.createElement("div");
+
+    drag.className = "drag-handle";
+
+    drag.textContent = "☰";
+
+    // -----------------------------------------
+    // Image
+    // -----------------------------------------
+
+    const image = document.createElement("img");
+
+    image.src = resolveDashboardImage(blogger.image_path);
+
+    image.alt = blogger.name;
+
+    // -----------------------------------------
+    // Blogger information
+    // -----------------------------------------
+
+    const info = document.createElement("div");
+
+    const name = document.createElement("div");
+
+    name.className = "blogger-name";
+
+    name.textContent = blogger.name;
+
+    const url = document.createElement("div");
+
+    url.className = "blogger-url";
+
+    url.textContent = blogger.instagram_url;
+
+    info.appendChild(name);
+
+    info.appendChild(url);
+
+    // -----------------------------------------
+    // Visibility
+    // -----------------------------------------
+
+    const visibility = document.createElement("label");
+
+    visibility.className = "visibility";
+
+    const checkbox = document.createElement("input");
+
+    checkbox.type = "checkbox";
+
+    checkbox.checked = blogger.visible;
+
+    const visibilityText = document.createElement("span");
+
+    visibilityText.textContent = blogger.visible ? "Visible" : "Hidden";
+
+    checkbox.addEventListener("change", async function () {
+      const oldValue = blogger.visible;
+
+      blogger.visible = checkbox.checked;
+
+      try {
+        await saveBloggers("Visibility updated");
+      } catch (error) {
+        blogger.visible = oldValue;
+
+        renderBloggers();
+
+        showMessage(error.message);
+      }
+    });
+
+    visibility.appendChild(checkbox);
+
+    visibility.appendChild(visibilityText);
+
+    // -----------------------------------------
+    // Edit
+    // -----------------------------------------
+
+    const editButton = document.createElement("button");
+
+    editButton.type = "button";
+
+    editButton.className = "action";
+
+    editButton.textContent = "Edit";
+
+    editButton.addEventListener("click", function () {
+      editBlogger(blogger);
+    });
+
+    // -----------------------------------------
+    // Delete
+    // -----------------------------------------
+
+    const deleteButton = document.createElement("button");
+
+    deleteButton.type = "button";
+
+    deleteButton.className = "danger action";
+
+    deleteButton.textContent = "Delete";
+
+    deleteButton.addEventListener("click", function () {
+      deleteBlogger(blogger);
+    });
+
+    // -----------------------------------------
+    // Add everything to row
+    // -----------------------------------------
+
+    row.appendChild(drag);
+
+    row.appendChild(image);
+
+    row.appendChild(info);
+
+    row.appendChild(visibility);
+
+    row.appendChild(editButton);
+
+    row.appendChild(deleteButton);
+
+    container.appendChild(row);
+  });
 
   setupSortable();
-
 }
-
 
 // =====================================================
 // DRAG & DROP
 // =====================================================
 
 function setupSortable() {
+  if (!window.Sortable) return;
 
   if (sortable) {
-
     sortable.destroy();
-
   }
 
+  sortable = new Sortable(document.getElementById("bloggersList"), {
+    animation: 150,
 
-  sortable =
-    new Sortable(
-      document.getElementById(
-        "bloggersList"
-      ),
-      {
+    handle: ".drag-handle",
 
-        animation: 150,
-
-        handle:
-          ".drag-handle",
-
-        onEnd:
-          saveBloggerOrder
-
-      }
-    );
-
+    onEnd: saveBloggerOrder,
+  });
 }
 
-
 async function saveBloggerOrder() {
+  const orderedIds = Array.from(document.querySelectorAll("#bloggersList .blogger-item")).map(
+    (element) => element.dataset.id,
+  );
 
-  const orderedIds =
-    Array.from(
-      document.querySelectorAll(
-        "#bloggersList .blogger-item"
-      )
-    )
-    .map(
-      element =>
-        element.dataset.id
-    );
+  const bloggerMap = new Map(bloggers.map((blogger) => [String(blogger.id), blogger]));
 
+  const reordered = orderedIds.map((id) => bloggerMap.get(String(id))).filter(Boolean);
 
-  const bloggerMap =
-    new Map(
-      bloggers.map(
-        blogger => [
-          String(blogger.id),
-          blogger
-        ]
-      )
-    );
-
-
-  const reordered =
-    orderedIds
-      .map(
-        id =>
-          bloggerMap.get(
-            String(id)
-          )
-      )
-      .filter(Boolean);
-
-
-  if (
-    reordered.length
-    !== bloggers.length
-  ) {
-
-    showMessage(
-      "Unable to determine blogger order"
-    );
-
+  if (reordered.length !== bloggers.length) {
+    showMessage("Unable to determine blogger order");
 
     await loadBloggers();
 
     return;
-
   }
 
-
-  bloggers =
-    reordered;
-
+  bloggers = reordered;
 
   try {
-
-    await saveBloggers(
-      "Blogger order saved"
-    );
-
-
+    await saveBloggers("Blogger order saved");
   } catch (error) {
-
-    showMessage(
-      error.message
-    );
-
+    showMessage(error.message);
 
     await loadBloggers();
-
   }
-
 }
-
 
 // =====================================================
 // IMAGE UPLOAD
 // =====================================================
 
-async function uploadBloggerImage(
-  file
-) {
+async function uploadBloggerImage(file) {
+  const formData = new FormData();
 
-  const formData =
-    new FormData();
+  formData.append("image", file);
 
+  const result = await contentRequest("/content/editor/bloggers/image", {
+    method: "POST",
 
-  formData.append(
-    "image",
-    file
-  );
+    body: formData,
+  });
 
-
-  const result =
-    await contentRequest(
-      "/content/editor/bloggers/image",
-      {
-
-        method: "POST",
-
-        body:
-          formData
-
-      }
-    );
-
-
-  return (
-    result.image_path
-  );
-
+  return result.image_path;
 }
-
 
 // =====================================================
 // ADD / EDIT BLOGGER
 // =====================================================
 
-document
-  .getElementById(
-    "bloggerForm"
-  )
-  .addEventListener(
-    "submit",
-    async function(event) {
+document.getElementById("bloggerForm").addEventListener("submit", async function (event) {
+  event.preventDefault();
 
-      event.preventDefault();
+  const bloggerId = document.getElementById("bloggerId").value;
 
+  const name = document.getElementById("bloggerNameInput").value.trim();
 
-      const bloggerId =
-        document.getElementById(
-          "bloggerId"
-        ).value;
+  const instagramUrl = document.getElementById("bloggerUrlInput").value.trim();
 
+  const visible = document.getElementById("bloggerVisibleInput").checked;
 
-      const name =
-        document.getElementById(
-          "bloggerNameInput"
-        ).value.trim();
+  const imageInput = document.getElementById("bloggerImageInput");
 
+  let existingBlogger = null;
 
-      const instagramUrl =
-        document.getElementById(
-          "bloggerUrlInput"
-        ).value.trim();
+  if (bloggerId) {
+    existingBlogger = bloggers.find((blogger) => String(blogger.id) === String(bloggerId));
 
+    if (!existingBlogger) {
+      showMessage("Blogger not found");
 
-      const visible =
-        document.getElementById(
-          "bloggerVisibleInput"
-        ).checked;
-
-
-      const imageInput =
-        document.getElementById(
-          "bloggerImageInput"
-        );
-
-
-      let existingBlogger = null;
-
-
-      if (bloggerId) {
-
-        existingBlogger =
-          bloggers.find(
-            blogger =>
-              String(blogger.id)
-              ===
-              String(bloggerId)
-          );
-
-
-        if (!existingBlogger) {
-
-          showMessage(
-            "Blogger not found"
-          );
-
-          return;
-
-        }
-
-      }
-
-
-      if (
-        !existingBlogger
-        &&
-        !imageInput.files.length
-      ) {
-
-        showMessage(
-          "Image is required for a new blogger"
-        );
-
-        return;
-
-      }
-
-
-      try {
-
-        let imagePath =
-          existingBlogger
-            ? existingBlogger.image_path
-            : "";
-
-
-        if (
-          imageInput.files.length
-        ) {
-
-          imagePath =
-            await uploadBloggerImage(
-              imageInput.files[0]
-            );
-
-        }
-
-
-        if (existingBlogger) {
-
-          existingBlogger.name =
-            name;
-
-
-          existingBlogger.instagram_url =
-            instagramUrl;
-
-
-          existingBlogger.image_path =
-            imagePath;
-
-
-          existingBlogger.visible =
-            visible;
-
-
-          await saveBloggers(
-            "Blogger updated"
-          );
-
-
-        } else {
-
-          bloggers.push({
-
-            id:
-              createId(),
-
-            name:
-              name,
-
-            instagram_url:
-              instagramUrl,
-
-            image_path:
-              imagePath,
-
-            visible:
-              visible
-
-          });
-
-
-          await saveBloggers(
-            "Blogger added"
-          );
-
-        }
-
-
-        resetBloggerForm();
-
-
-      } catch (error) {
-
-        showMessage(
-          error.message
-        );
-
-
-        await loadBloggers();
-
-      }
-
+      return;
     }
-  );
+  }
 
+  if (!existingBlogger && !imageInput.files.length) {
+    showMessage("Image is required for a new blogger");
+
+    return;
+  }
+
+  try {
+    let imagePath = existingBlogger ? existingBlogger.image_path : "";
+
+    if (imageInput.files.length) {
+      imagePath = await uploadBloggerImage(imageInput.files[0]);
+    }
+
+    if (existingBlogger) {
+      existingBlogger.name = name;
+
+      existingBlogger.instagram_url = instagramUrl;
+
+      existingBlogger.image_path = imagePath;
+
+      existingBlogger.visible = visible;
+
+      await saveBloggers("Blogger updated");
+    } else {
+      bloggers.push({
+        id: createId(),
+
+        name: name,
+
+        instagram_url: instagramUrl,
+
+        image_path: imagePath,
+
+        visible: visible,
+      });
+
+      await saveBloggers("Blogger added");
+    }
+
+    resetBloggerForm();
+  } catch (error) {
+    showMessage(error.message);
+
+    await loadBloggers();
+  }
+});
 
 // =====================================================
 // EDIT BLOGGER FORM
 // =====================================================
 
-function editBlogger(
-  blogger
-) {
+function editBlogger(blogger) {
+  document.getElementById("bloggerId").value = blogger.id;
 
-  document.getElementById(
-    "bloggerId"
-  ).value =
-    blogger.id;
+  document.getElementById("bloggerNameInput").value = blogger.name;
 
+  document.getElementById("bloggerUrlInput").value = blogger.instagram_url;
 
-  document.getElementById(
-    "bloggerNameInput"
-  ).value =
-    blogger.name;
+  document.getElementById("bloggerVisibleInput").checked = blogger.visible;
 
+  document.getElementById("bloggerImageInput").value = "";
 
-  document.getElementById(
-    "bloggerUrlInput"
-  ).value =
-    blogger.instagram_url;
+  document.getElementById("bloggerFormTitle").textContent = "Edit Blogger";
 
+  document.getElementById("cancelEditButton").classList.remove("hidden");
 
-  document.getElementById(
-    "bloggerVisibleInput"
-  ).checked =
-    blogger.visible;
-
-
-  document.getElementById(
-    "bloggerImageInput"
-  ).value =
-    "";
-
-
-  document.getElementById(
-    "bloggerFormTitle"
-  ).textContent =
-    "Edit Blogger";
-
-
-  document.getElementById(
-    "cancelEditButton"
-  ).classList.remove(
-    "hidden"
-  );
-
-
-  document
-    .getElementById(
-      "bloggerForm"
-    )
-    .scrollIntoView({
-      behavior:
-        "smooth"
-    });
-
+  document.getElementById("bloggerForm").scrollIntoView({
+    behavior: "smooth",
+  });
 }
-
 
 // =====================================================
 // CANCEL EDIT
 // =====================================================
 
-document
-  .getElementById(
-    "cancelEditButton"
-  )
-  .addEventListener(
-    "click",
-    resetBloggerForm
-  );
-
+document.getElementById("cancelEditButton").addEventListener("click", resetBloggerForm);
 
 function resetBloggerForm() {
+  document.getElementById("bloggerForm").reset();
 
-  document
-    .getElementById(
-      "bloggerForm"
-    )
-    .reset();
+  document.getElementById("bloggerId").value = "";
 
+  document.getElementById("bloggerVisibleInput").checked = true;
 
-  document.getElementById(
-    "bloggerId"
-  ).value =
-    "";
+  document.getElementById("bloggerFormTitle").textContent = "Add Blogger";
 
-
-  document.getElementById(
-    "bloggerVisibleInput"
-  ).checked =
-    true;
-
-
-  document.getElementById(
-    "bloggerFormTitle"
-  ).textContent =
-    "Add Blogger";
-
-
-  document.getElementById(
-    "cancelEditButton"
-  ).classList.add(
-    "hidden"
-  );
-
+  document.getElementById("cancelEditButton").classList.add("hidden");
 }
-
 
 // =====================================================
 // DELETE BLOGGER
 // =====================================================
 
-async function deleteBlogger(
-  blogger
-) {
-
-  const confirmed =
-    confirm(
-      `Delete ${blogger.name}?`
-    );
-
+async function deleteBlogger(blogger) {
+  const confirmed = confirm(`Delete ${blogger.name}?`);
 
   if (!confirmed) {
     return;
   }
 
+  const previousBloggers = [...bloggers];
 
-  const previousBloggers =
-    [...bloggers];
-
-
-  bloggers =
-    bloggers.filter(
-      item =>
-        String(item.id)
-        !==
-        String(blogger.id)
-    );
-
+  bloggers = bloggers.filter((item) => String(item.id) !== String(blogger.id));
 
   try {
-
-    await saveBloggers(
-      "Blogger deleted"
-    );
-
-
+    await saveBloggers("Blogger deleted");
   } catch (error) {
-
-    bloggers =
-      previousBloggers;
-
+    bloggers = previousBloggers;
 
     renderBloggers();
 
-
-    showMessage(
-      error.message
-    );
-
+    showMessage(error.message);
   }
-
 }
-
 
 // =====================================================
 // IMPORT EXISTING HARDCODED BLOGGERS
 // =====================================================
 
-document
-  .getElementById(
-    "importCurrentBloggers"
-  )
-  .addEventListener(
-    "click",
-    importCurrentBloggers
-  );
-
+document.getElementById("importCurrentBloggers").addEventListener("click", importCurrentBloggers);
 
 async function importCurrentBloggers() {
-
   if (bloggers.length) {
-
-    const confirmed =
-      confirm(
-        "Bloggers already exist in the "
-        +
-        "content file. Replace them "
-        +
-        "with the bloggers currently "
-        +
-        "inside blog.html?"
-      );
-
+    const confirmed = confirm(
+      "Bloggers already exist in the " +
+        "content file. Replace them " +
+        "with the bloggers currently " +
+        "inside blog.html?",
+    );
 
     if (!confirmed) {
       return;
     }
-
   }
 
-
   try {
-
-    const response =
-      await fetch(
-        BLOG_PAGE_URL,
-        {
-          cache:
-            "no-store"
-        }
-      );
-
+    const response = await fetch(BLOG_PAGE_URL, {
+      cache: "no-store",
+    });
 
     if (!response.ok) {
-
-      throw new Error(
-        "Unable to read blog.html"
-      );
-
+      throw new Error("Unable to read blog.html");
     }
 
+    const html = await response.text();
 
-    const html =
-      await response.text();
+    const parser = new DOMParser();
 
+    const blogDocument = parser.parseFromString(html, "text/html");
 
-    const parser =
-      new DOMParser();
-
-
-    const blogDocument =
-      parser.parseFromString(
-        html,
-        "text/html"
-      );
-
-
-    const cards =
-      blogDocument.querySelectorAll(
-        ".blogger-card"
-      );
-
+    const cards = blogDocument.querySelectorAll(".blogger-card");
 
     if (!cards.length) {
-
-      throw new Error(
-        "No blogger cards found in blog.html"
-      );
-
+      throw new Error("No blogger cards found in blog.html");
     }
-
 
     const imported = [];
 
+    cards.forEach((card) => {
+      const nameElement = card.querySelector(".blogger-name");
 
-    cards.forEach(
-      card => {
+      const imageElement = card.querySelector("img");
 
-        const nameElement =
-          card.querySelector(
-            ".blogger-name"
-          );
+      const instagramUrl = card.getAttribute("href");
 
+      const imagePath = imageElement?.getAttribute("src");
 
-        const imageElement =
-          card.querySelector(
-            "img"
-          );
+      const name = nameElement?.textContent.trim();
 
-
-        const instagramUrl =
-          card.getAttribute(
-            "href"
-          );
-
-
-        const imagePath =
-          imageElement
-            ?.getAttribute(
-              "src"
-            );
-
-
-        const name =
-          nameElement
-            ?.textContent
-            .trim();
-
-
-        if (
-          !name
-          ||
-          !instagramUrl
-          ||
-          !imagePath
-        ) {
-
-          return;
-
-        }
-
-
-        imported.push({
-
-          id:
-            createId(),
-
-          name:
-            name,
-
-          instagram_url:
-            instagramUrl,
-
-          image_path:
-            imagePath,
-
-          visible:
-            true
-
-        });
-
+      if (!name || !instagramUrl || !imagePath) {
+        return;
       }
-    );
 
+      imported.push({
+        id: createId(),
 
-    bloggers =
-      imported;
+        name: name,
 
+        instagram_url: instagramUrl,
 
-    await saveBloggers(
-      `${imported.length} bloggers imported`
-    );
+        image_path: imagePath,
 
+        visible: true,
+      });
+    });
 
+    bloggers = imported;
+
+    await saveBloggers(`${imported.length} bloggers imported`);
   } catch (error) {
-
-    showMessage(
-      error.message
-    );
-
+    showMessage(error.message);
   }
-
 }
 
 // =====================================================
@@ -1668,1060 +757,485 @@ async function importCurrentBloggers() {
 // =====================================================
 
 async function loadEvents() {
+  const result = await contentRequest("/content/editor/events");
 
-  const result =
-    await contentRequest(
-      "/content/editor/events"
-    );
-
-
-  events =
-    result.data || [];
-
+  events = result.data || [];
 
   renderEvents();
 }
-
 
 // =====================================================
 // SAVE COMPLETE EVENT ARRAY
 // =====================================================
 
-async function saveEvents(
-  successMessage = null
-) {
+async function saveEvents(successMessage = null) {
+  const result = await contentRequest("/content/editor/events", {
+    method: "PUT",
 
-  const result =
-    await contentRequest(
-      "/content/editor/events",
-      {
+    body: JSON.stringify({
+      events,
+    }),
+  });
 
-        method: "PUT",
-
-        body: JSON.stringify({
-          events
-        })
-
-      }
-    );
-
-
-  events =
-    result.data || [];
-
+  events = result.data || [];
 
   renderEvents();
 
-
   if (successMessage) {
-
-    showMessage(
-      successMessage
-    );
-
+    showMessage(successMessage);
   }
-
 }
-
 
 // =====================================================
 // RENDER EVENT LIST
 // =====================================================
 
 function renderEvents() {
+  const container = document.getElementById("eventsList");
 
-  const container =
-    document.getElementById(
-      "eventsList"
-    );
+  container.replaceChildren();
 
+  events.forEach((event) => {
+    const row = document.createElement("div");
 
-  container.innerHTML = "";
+    row.className = "event-item";
 
-
-  events.forEach(
-    event => {
-
-      const row =
-        document.createElement(
-          "div"
-        );
-
-
-      row.className =
-        "event-item";
-
-
-      if (!event.visible) {
-
-        row.classList.add(
-          "hidden-item"
-        );
-
-      }
-
-
-      row.dataset.id =
-        event.id;
-
-
-      // Drag
-
-      const drag =
-        document.createElement(
-          "div"
-        );
-
-      drag.className =
-        "drag-handle";
-
-      drag.textContent =
-        "☰";
-
-
-      // Cover
-
-      const image =
-        document.createElement(
-          "img"
-        );
-
-      image.src =
-        resolveDashboardImage(
-          event.cover_image
-        );
-
-      image.alt =
-        event.title;
-
-
-      // Info
-
-      const info =
-        document.createElement(
-          "div"
-        );
-
-
-      const title =
-        document.createElement(
-          "div"
-        );
-
-      title.className =
-        "event-name";
-
-      title.textContent =
-        event.title;
-
-
-      const galleryCount =
-        document.createElement(
-          "div"
-        );
-
-      galleryCount.className =
-        "event-meta";
-
-      galleryCount.textContent =
-        `${(event.images || []).length} gallery images`;
-
-
-      info.appendChild(
-        title
-      );
-
-      info.appendChild(
-        galleryCount
-      );
-
-
-      // Year
-
-      const year =
-        document.createElement(
-          "div"
-        );
-
-      year.textContent =
-        event.year;
-
-
-      // Visibility
-
-      const visibility =
-        document.createElement(
-          "label"
-        );
-
-      visibility.className =
-        "visibility";
-
-
-      const checkbox =
-        document.createElement(
-          "input"
-        );
-
-      checkbox.type =
-        "checkbox";
-
-      checkbox.checked =
-        event.visible;
-
-
-      const visibilityText =
-        document.createElement(
-          "span"
-        );
-
-      visibilityText.textContent =
-        event.visible
-          ? "Visible"
-          : "Hidden";
-
-
-      checkbox.addEventListener(
-        "change",
-        async function() {
-
-          const oldValue =
-            event.visible;
-
-
-          event.visible =
-            checkbox.checked;
-
-
-          try {
-
-            await saveEvents(
-              "Event visibility updated"
-            );
-
-          } catch (error) {
-
-            event.visible =
-              oldValue;
-
-            renderEvents();
-
-            showMessage(
-              error.message
-            );
-
-          }
-
-        }
-      );
-
-
-      visibility.appendChild(
-        checkbox
-      );
-
-      visibility.appendChild(
-        visibilityText
-      );
-
-
-      // Edit
-
-      const editButton =
-        document.createElement(
-          "button"
-        );
-
-      editButton.type =
-        "button";
-
-      editButton.className =
-        "action";
-
-      editButton.textContent =
-        "Edit";
-
-
-      editButton.addEventListener(
-        "click",
-        function() {
-
-          editEvent(
-            event
-          );
-
-        }
-      );
-
-
-      // Delete
-
-      const deleteButton =
-        document.createElement(
-          "button"
-        );
-
-      deleteButton.type =
-        "button";
-
-      deleteButton.className =
-        "danger action";
-
-      deleteButton.textContent =
-        "Delete";
-
-
-      deleteButton.addEventListener(
-        "click",
-        function() {
-
-          deleteEvent(
-            event
-          );
-
-        }
-      );
-
-
-      row.appendChild(
-        drag
-      );
-
-      row.appendChild(
-        image
-      );
-
-      row.appendChild(
-        info
-      );
-
-      row.appendChild(
-        year
-      );
-
-      row.appendChild(
-        visibility
-      );
-
-      row.appendChild(
-        editButton
-      );
-
-      row.appendChild(
-        deleteButton
-      );
-
-
-      container.appendChild(
-        row
-      );
-
+    if (!event.visible) {
+      row.classList.add("hidden-item");
     }
-  );
 
+    row.dataset.id = event.id;
+
+    // Drag
+
+    const drag = document.createElement("div");
+
+    drag.className = "drag-handle";
+
+    drag.textContent = "☰";
+
+    // Cover
+
+    const image = document.createElement("img");
+
+    image.src = resolveDashboardImage(event.cover_image);
+
+    image.alt = event.title;
+
+    // Info
+
+    const info = document.createElement("div");
+
+    const title = document.createElement("div");
+
+    title.className = "event-name";
+
+    title.textContent = event.title;
+
+    const galleryCount = document.createElement("div");
+
+    galleryCount.className = "event-meta";
+
+    galleryCount.textContent = `${(event.images || []).length} gallery images`;
+
+    info.appendChild(title);
+
+    info.appendChild(galleryCount);
+
+    // Year
+
+    const year = document.createElement("div");
+
+    year.textContent = event.year;
+
+    // Visibility
+
+    const visibility = document.createElement("label");
+
+    visibility.className = "visibility";
+
+    const checkbox = document.createElement("input");
+
+    checkbox.type = "checkbox";
+
+    checkbox.checked = event.visible;
+
+    const visibilityText = document.createElement("span");
+
+    visibilityText.textContent = event.visible ? "Visible" : "Hidden";
+
+    checkbox.addEventListener("change", async function () {
+      const oldValue = event.visible;
+
+      event.visible = checkbox.checked;
+
+      try {
+        await saveEvents("Event visibility updated");
+      } catch (error) {
+        event.visible = oldValue;
+
+        renderEvents();
+
+        showMessage(error.message);
+      }
+    });
+
+    visibility.appendChild(checkbox);
+
+    visibility.appendChild(visibilityText);
+
+    // Edit
+
+    const editButton = document.createElement("button");
+
+    editButton.type = "button";
+
+    editButton.className = "action";
+
+    editButton.textContent = "Edit";
+
+    editButton.addEventListener("click", function () {
+      editEvent(event);
+    });
+
+    // Delete
+
+    const deleteButton = document.createElement("button");
+
+    deleteButton.type = "button";
+
+    deleteButton.className = "danger action";
+
+    deleteButton.textContent = "Delete";
+
+    deleteButton.addEventListener("click", function () {
+      deleteEvent(event);
+    });
+
+    row.appendChild(drag);
+
+    row.appendChild(image);
+
+    row.appendChild(info);
+
+    row.appendChild(year);
+
+    row.appendChild(visibility);
+
+    row.appendChild(editButton);
+
+    row.appendChild(deleteButton);
+
+    container.appendChild(row);
+  });
 
   setupEventSortable();
-
 }
-
 
 // =====================================================
 // EVENT DRAG / DROP
 // =====================================================
 
 function setupEventSortable() {
+  if (!window.Sortable) return;
 
   if (eventSortable) {
-
     eventSortable.destroy();
-
   }
 
+  eventSortable = new Sortable(document.getElementById("eventsList"), {
+    animation: 150,
 
-  eventSortable =
-    new Sortable(
-      document.getElementById(
-        "eventsList"
-      ),
-      {
+    handle: ".drag-handle",
 
-        animation: 150,
-
-        handle:
-          ".drag-handle",
-
-        onEnd:
-          saveEventOrder
-
-      }
-    );
-
+    onEnd: saveEventOrder,
+  });
 }
-
 
 async function saveEventOrder() {
+  const orderedIds = Array.from(document.querySelectorAll("#eventsList .event-item")).map(
+    (row) => row.dataset.id,
+  );
 
-  const orderedIds =
-    Array.from(
-      document.querySelectorAll(
-        "#eventsList .event-item"
-      )
-    )
-    .map(
-      row =>
-        row.dataset.id
-    );
+  const eventMap = new Map(events.map((event) => [String(event.id), event]));
 
-
-  const eventMap =
-    new Map(
-      events.map(
-        event => [
-          String(event.id),
-          event
-        ]
-      )
-    );
-
-
-  events =
-    orderedIds
-      .map(
-        id =>
-          eventMap.get(
-            String(id)
-          )
-      )
-      .filter(Boolean);
-
+  events = orderedIds.map((id) => eventMap.get(String(id))).filter(Boolean);
 
   try {
-
-    await saveEvents(
-      "Event order saved"
-    );
-
+    await saveEvents("Event order saved");
   } catch (error) {
-
-    showMessage(
-      error.message
-    );
+    showMessage(error.message);
 
     await loadEvents();
-
   }
-
 }
-
 
 // =====================================================
 // EVENT IMAGE UPLOAD
 // =====================================================
 
-async function uploadEventImage(
-  file
-) {
+async function uploadEventImage(file) {
+  const formData = new FormData();
 
-  const formData =
-    new FormData();
+  formData.append("image", file);
 
+  const result = await contentRequest("/content/editor/events/image", {
+    method: "POST",
 
-  formData.append(
-    "image",
-    file
-  );
-
-
-  const result =
-    await contentRequest(
-      "/content/editor/events/image",
-      {
-
-        method:
-          "POST",
-
-        body:
-          formData
-
-      }
-    );
-
+    body: formData,
+  });
 
   return result.image_path;
 }
-
 
 // =====================================================
 // EVENT FORM
 // =====================================================
 
-document
-  .getElementById(
-    "eventForm"
-  )
-  .addEventListener(
-    "submit",
-    async function(eventObject) {
+document.getElementById("eventForm").addEventListener("submit", async function (eventObject) {
+  eventObject.preventDefault();
 
-      eventObject.preventDefault();
+  const eventId = document.getElementById("eventId").value;
 
+  const title = document.getElementById("eventTitleInput").value.trim();
 
-      const eventId =
-        document.getElementById(
-          "eventId"
-        ).value;
+  const year = document.getElementById("eventYearInput").value.trim();
 
+  const visible = document.getElementById("eventVisibleInput").checked;
 
-      const title =
-        document.getElementById(
-          "eventTitleInput"
-        ).value.trim();
+  const coverInput = document.getElementById("eventCoverInput");
 
+  const logoInput = document.getElementById("eventLogoInput");
 
-      const year =
-        document.getElementById(
-          "eventYearInput"
-        ).value.trim();
+  const galleryInput = document.getElementById("eventGalleryInput");
 
+  try {
+    let coverImage = editingEventCover;
 
-      const visible =
-        document.getElementById(
-          "eventVisibleInput"
-        ).checked;
+    let logoImage = editingEventLogo;
 
+    // Cover image
 
-      const coverInput =
-        document.getElementById(
-          "eventCoverInput"
-        );
+    if (coverInput.files.length) {
+      coverImage = await uploadEventImage(coverInput.files[0]);
+    }
 
+    if (!coverImage) {
+      showMessage("Cover image is required");
 
-      const logoInput =
-        document.getElementById(
-          "eventLogoInput"
-        );
+      return;
+    }
 
+    // Logo image
 
-      const galleryInput =
-        document.getElementById(
-          "eventGalleryInput"
-        );
+    if (logoInput.files.length) {
+      logoImage = await uploadEventImage(logoInput.files[0]);
+    }
 
+    // Add newly selected gallery images
 
-      try {
+    for (const file of galleryInput.files) {
+      const imagePath = await uploadEventImage(file);
 
-        let coverImage =
-          editingEventCover;
+      editingEventGallery.push(imagePath);
+    }
 
+    if (eventId) {
+      const existing = events.find((item) => String(item.id) === String(eventId));
 
-        let logoImage =
-          editingEventLogo;
-
-
-        // Cover image
-
-        if (
-          coverInput.files.length
-        ) {
-
-          coverImage =
-            await uploadEventImage(
-              coverInput.files[0]
-            );
-
-        }
-
-
-        if (!coverImage) {
-
-          showMessage(
-            "Cover image is required"
-          );
-
-          return;
-
-        }
-
-
-        // Logo image
-
-        if (
-          logoInput.files.length
-        ) {
-
-          logoImage =
-            await uploadEventImage(
-              logoInput.files[0]
-            );
-
-        }
-
-
-        // Add newly selected gallery images
-
-        for (
-          const file
-          of galleryInput.files
-        ) {
-
-          const imagePath =
-            await uploadEventImage(
-              file
-            );
-
-
-          editingEventGallery.push(
-            imagePath
-          );
-
-        }
-
-
-        if (eventId) {
-
-          const existing =
-            events.find(
-              item =>
-                String(item.id)
-                ===
-                String(eventId)
-            );
-
-
-          if (!existing) {
-
-            throw new Error(
-              "Event not found"
-            );
-
-          }
-
-
-          existing.title =
-            title;
-
-          existing.year =
-            year;
-
-          existing.cover_image =
-            coverImage;
-
-          existing.logo_image =
-            logoImage;
-
-          existing.images = [
-            ...editingEventGallery
-          ];
-
-          existing.visible =
-            visible;
-
-
-          await saveEvents(
-            "Event updated"
-          );
-
-
-        } else {
-
-          events.push({
-
-            id:
-              createId(),
-
-            title:
-              title,
-
-            year:
-              year,
-
-            cover_image:
-              coverImage,
-
-            logo_image:
-              logoImage,
-
-            images: [
-              ...editingEventGallery
-            ],
-
-            visible:
-              visible
-
-          });
-
-
-          await saveEvents(
-            "Event added"
-          );
-
-        }
-
-
-        resetEventForm();
-
-
-      } catch (error) {
-
-        showMessage(
-          error.message
-        );
-
+      if (!existing) {
+        throw new Error("Event not found");
       }
 
-    }
-  );
+      existing.title = title;
 
+      existing.year = year;
+
+      existing.cover_image = coverImage;
+
+      existing.logo_image = logoImage;
+
+      existing.images = [...editingEventGallery];
+
+      existing.visible = visible;
+
+      await saveEvents("Event updated");
+    } else {
+      events.push({
+        id: createId(),
+
+        title: title,
+
+        year: year,
+
+        cover_image: coverImage,
+
+        logo_image: logoImage,
+
+        images: [...editingEventGallery],
+
+        visible: visible,
+      });
+
+      await saveEvents("Event added");
+    }
+
+    resetEventForm();
+  } catch (error) {
+    showMessage(error.message);
+  }
+});
 
 // =====================================================
 // EDIT EVENT
 // =====================================================
 
-function editEvent(
-  event
-) {
+function editEvent(event) {
+  document.getElementById("eventId").value = event.id;
 
-  document.getElementById(
-    "eventId"
-  ).value =
-    event.id;
+  document.getElementById("eventTitleInput").value = event.title;
 
+  document.getElementById("eventYearInput").value = event.year;
 
-  document.getElementById(
-    "eventTitleInput"
-  ).value =
-    event.title;
+  document.getElementById("eventVisibleInput").checked = event.visible;
 
+  editingEventCover = event.cover_image || "";
 
-  document.getElementById(
-    "eventYearInput"
-  ).value =
-    event.year;
+  editingEventLogo = event.logo_image || "";
 
+  editingEventGallery = [...(event.images || [])];
 
-  document.getElementById(
-    "eventVisibleInput"
-  ).checked =
-    event.visible;
+  document.getElementById("eventCoverInput").value = "";
 
+  document.getElementById("eventLogoInput").value = "";
 
-  editingEventCover =
-    event.cover_image || "";
+  document.getElementById("eventGalleryInput").value = "";
 
+  document.getElementById("eventFormTitle").textContent = "Edit Event";
 
-  editingEventLogo =
-    event.logo_image || "";
-
-
-  editingEventGallery = [
-    ...(event.images || [])
-  ];
-
-
-  document.getElementById(
-    "eventCoverInput"
-  ).value =
-    "";
-
-
-  document.getElementById(
-    "eventLogoInput"
-  ).value =
-    "";
-
-
-  document.getElementById(
-    "eventGalleryInput"
-  ).value =
-    "";
-
-
-  document.getElementById(
-    "eventFormTitle"
-  ).textContent =
-    "Edit Event";
-
-
-  document.getElementById(
-    "cancelEventEditButton"
-  ).classList.remove(
-    "hidden"
-  );
-
+  document.getElementById("cancelEventEditButton").classList.remove("hidden");
 
   renderEventEditorImages();
 
-
-  document.getElementById(
-    "eventForm"
-  ).scrollIntoView({
-    behavior:
-      "smooth"
+  document.getElementById("eventForm").scrollIntoView({
+    behavior: "smooth",
   });
-
 }
-
 
 // =====================================================
 // EVENT IMAGE/GALLERY PREVIEW
 // =====================================================
 
 function renderEventEditorImages() {
+  const coverPreview = document.getElementById("eventCoverPreview");
 
-  const coverPreview =
-    document.getElementById(
-      "eventCoverPreview"
-    );
-
-
-  coverPreview.innerHTML =
-    "";
-
+  coverPreview.replaceChildren();
 
   if (editingEventCover) {
+    const image = document.createElement("img");
 
-    const image =
-      document.createElement(
-        "img"
-      );
+    image.src = resolveDashboardImage(editingEventCover);
 
-    image.src =
-      resolveDashboardImage(
-        editingEventCover
-      );
-
-    coverPreview.appendChild(
-      image
-    );
-
+    coverPreview.appendChild(image);
   }
 
+  const logoPreview = document.getElementById("eventLogoPreview");
 
-  const logoPreview =
-    document.getElementById(
-      "eventLogoPreview"
-    );
-
-
-  logoPreview.innerHTML =
-    "";
-
+  logoPreview.replaceChildren();
 
   if (editingEventLogo) {
+    const image = document.createElement("img");
 
-    const image =
-      document.createElement(
-        "img"
-      );
+    image.src = resolveDashboardImage(editingEventLogo);
 
-    image.src =
-      resolveDashboardImage(
-        editingEventLogo
-      );
-
-    logoPreview.appendChild(
-      image
-    );
-
+    logoPreview.appendChild(image);
   }
 
+  const gallery = document.getElementById("currentEventGallery");
 
-  const gallery =
-    document.getElementById(
-      "currentEventGallery"
-    );
+  gallery.replaceChildren();
 
+  editingEventGallery.forEach((path, index) => {
+    const wrapper = document.createElement("div");
 
-  gallery.innerHTML =
-    "";
+    wrapper.className = "gallery-editor-item";
 
+    const image = document.createElement("img");
 
-  editingEventGallery.forEach(
-    (path, index) => {
+    image.src = resolveDashboardImage(path);
 
-      const wrapper =
-        document.createElement(
-          "div"
-        );
+    const remove = document.createElement("button");
 
-      wrapper.className =
-        "gallery-editor-item";
+    remove.type = "button";
 
+    remove.className = "gallery-remove";
 
-      const image =
-        document.createElement(
-          "img"
-        );
+    remove.textContent = "×";
 
-      image.src =
-        resolveDashboardImage(
-          path
-        );
+    remove.addEventListener("click", function () {
+      editingEventGallery.splice(index, 1);
 
+      renderEventEditorImages();
+    });
 
-      const remove =
-        document.createElement(
-          "button"
-        );
+    wrapper.appendChild(image);
 
-      remove.type =
-        "button";
+    wrapper.appendChild(remove);
 
-      remove.className =
-        "gallery-remove";
-
-      remove.textContent =
-        "×";
-
-
-      remove.addEventListener(
-        "click",
-        function() {
-
-          editingEventGallery.splice(
-            index,
-            1
-          );
-
-          renderEventEditorImages();
-
-        }
-      );
-
-
-      wrapper.appendChild(
-        image
-      );
-
-      wrapper.appendChild(
-        remove
-      );
-
-      gallery.appendChild(
-        wrapper
-      );
-
-    }
-  );
-
+    gallery.appendChild(wrapper);
+  });
 }
-
 
 // =====================================================
 // CANCEL EVENT EDIT
 // =====================================================
 
-document
-  .getElementById(
-    "cancelEventEditButton"
-  )
-  .addEventListener(
-    "click",
-    resetEventForm
-  );
-
+document.getElementById("cancelEventEditButton").addEventListener("click", resetEventForm);
 
 function resetEventForm() {
+  document.getElementById("eventForm").reset();
 
-  document
-    .getElementById(
-      "eventForm"
-    )
-    .reset();
+  document.getElementById("eventId").value = "";
 
+  document.getElementById("eventVisibleInput").checked = true;
 
-  document.getElementById(
-    "eventId"
-  ).value =
-    "";
+  document.getElementById("eventFormTitle").textContent = "Add Event";
 
+  document.getElementById("cancelEventEditButton").classList.add("hidden");
 
-  document.getElementById(
-    "eventVisibleInput"
-  ).checked =
-    true;
+  editingEventGallery = [];
 
+  editingEventCover = "";
 
-  document.getElementById(
-    "eventFormTitle"
-  ).textContent =
-    "Add Event";
-
-
-  document.getElementById(
-    "cancelEventEditButton"
-  ).classList.add(
-    "hidden"
-  );
-
-
-  editingEventGallery =
-    [];
-
-  editingEventCover =
-    "";
-
-  editingEventLogo =
-    "";
-
+  editingEventLogo = "";
 
   renderEventEditorImages();
-
 }
-
 
 // =====================================================
 // DELETE EVENT
 // =====================================================
 
-async function deleteEvent(
-  event
-) {
-
-  const confirmed =
-    confirm(
-      `Delete ${event.title} ${event.year}?`
-    );
-
+async function deleteEvent(event) {
+  const confirmed = confirm(`Delete ${event.title} ${event.year}?`);
 
   if (!confirmed) {
     return;
   }
 
+  const oldEvents = [...events];
 
-  const oldEvents = [
-    ...events
-  ];
-
-
-  events =
-    events.filter(
-      item =>
-        String(item.id)
-        !==
-        String(event.id)
-    );
-
+  events = events.filter((item) => String(item.id) !== String(event.id));
 
   try {
-
-    await saveEvents(
-      "Event deleted"
-    );
-
+    await saveEvents("Event deleted");
   } catch (error) {
-
-    events =
-      oldEvents;
+    events = oldEvents;
 
     renderEvents();
 
-    showMessage(
-      error.message
-    );
-
+    showMessage(error.message);
   }
-
 }
 
 // =====================================================
@@ -2729,416 +1243,149 @@ async function deleteEvent(
 // =====================================================
 
 async function loadAbout() {
+  const result = await contentRequest("/content/editor/about");
 
-  const result =
-    await contentRequest(
-      "/content/editor/about"
-    );
+  aboutContent = result.data || {};
 
+  document.getElementById("aboutStoryTitleInput").value = aboutContent.story_title || "";
 
-  aboutContent =
-    result.data || {};
+  document.getElementById("aboutStoryTextInput").value = aboutContent.story_text || "";
 
+  document.getElementById("aboutPharmaciesValue").value = aboutContent.pharmacies_value || "";
 
-  document.getElementById(
-    "aboutStoryTitleInput"
-  ).value =
-    aboutContent.story_title || "";
+  document.getElementById("aboutPharmaciesLabel").value = aboutContent.pharmacies_label || "";
 
+  document.getElementById("aboutSalonsValue").value = aboutContent.salons_value || "";
 
-  document.getElementById(
-    "aboutStoryTextInput"
-  ).value =
-    aboutContent.story_text || "";
+  document.getElementById("aboutSalonsLabel").value = aboutContent.salons_label || "";
 
+  document.getElementById("aboutOutletsValue").value = aboutContent.outlets_value || "";
 
-  document.getElementById(
-    "aboutPharmaciesValue"
-  ).value =
-    aboutContent.pharmacies_value || "";
+  document.getElementById("aboutOutletsLabel").value = aboutContent.outlets_label || "";
 
+  document.getElementById("aboutVisionHeading").value = aboutContent.vision_heading || "";
 
-  document.getElementById(
-    "aboutPharmaciesLabel"
-  ).value =
-    aboutContent.pharmacies_label || "";
+  document.getElementById("aboutMissionTitle").value = aboutContent.mission_title || "";
 
+  document.getElementById("aboutMissionText").value = aboutContent.mission_text || "";
 
-  document.getElementById(
-    "aboutSalonsValue"
-  ).value =
-    aboutContent.salons_value || "";
+  document.getElementById("aboutVisionTitle").value = aboutContent.vision_title || "";
 
-
-  document.getElementById(
-    "aboutSalonsLabel"
-  ).value =
-    aboutContent.salons_label || "";
-
-
-  document.getElementById(
-    "aboutOutletsValue"
-  ).value =
-    aboutContent.outlets_value || "";
-
-
-  document.getElementById(
-    "aboutOutletsLabel"
-  ).value =
-    aboutContent.outlets_label || "";
-
-
-  document.getElementById(
-    "aboutVisionHeading"
-  ).value =
-    aboutContent.vision_heading || "";
-
-
-  document.getElementById(
-    "aboutMissionTitle"
-  ).value =
-    aboutContent.mission_title || "";
-
-
-  document.getElementById(
-    "aboutMissionText"
-  ).value =
-    aboutContent.mission_text || "";
-
-
-  document.getElementById(
-    "aboutVisionTitle"
-  ).value =
-    aboutContent.vision_title || "";
-
-
-  document.getElementById(
-    "aboutVisionText"
-  ).value =
-    aboutContent.vision_text || "";
-
+  document.getElementById("aboutVisionText").value = aboutContent.vision_text || "";
 
   renderAboutImage();
-
 }
 
-
 function renderAboutImage() {
+  const container = document.getElementById("aboutStoryImagePreview");
 
-  const container =
-    document.getElementById(
-      "aboutStoryImagePreview"
-    );
-
-
-  container.innerHTML =
-    "";
-
+  container.replaceChildren();
 
   if (!aboutContent.story_image) {
     return;
   }
 
+  const image = document.createElement("img");
 
-  const image =
-    document.createElement(
-      "img"
-    );
+  image.src = resolveDashboardImage(aboutContent.story_image);
 
-
-  image.src =
-    resolveDashboardImage(
-      aboutContent.story_image
-    );
-
-
-  container.appendChild(
-    image
-  );
-
+  container.appendChild(image);
 }
 
+async function uploadAboutImage(file) {
+  const formData = new FormData();
 
-async function uploadAboutImage(
-  file
-) {
+  formData.append("image", file);
 
-  const formData =
-    new FormData();
+  const result = await contentRequest("/content/editor/about/image", {
+    method: "POST",
 
-
-  formData.append(
-    "image",
-    file
-  );
-
-
-  const result =
-    await contentRequest(
-      "/content/editor/about/image",
-      {
-
-        method:
-          "POST",
-
-        body:
-          formData
-
-      }
-    );
-
+    body: formData,
+  });
 
   return result.image_path;
 }
 
+document.getElementById("aboutFormEditor").addEventListener("submit", async function (event) {
+  event.preventDefault();
 
-document
-  .getElementById(
-    "aboutFormEditor"
-  )
-  .addEventListener(
-    "submit",
-    async function(event) {
+  try {
+    let storyImage = aboutContent.story_image;
 
-      event.preventDefault();
+    const imageInput = document.getElementById("aboutStoryImageInput");
 
-
-      try {
-
-        let storyImage =
-          aboutContent.story_image;
-
-
-        const imageInput =
-          document.getElementById(
-            "aboutStoryImageInput"
-          );
-
-
-        if (
-          imageInput.files.length
-        ) {
-
-          storyImage =
-            await uploadAboutImage(
-              imageInput.files[0]
-            );
-
-        }
-
-
-        const updatedAbout = {
-
-          story_title:
-            document.getElementById(
-              "aboutStoryTitleInput"
-            ).value,
-
-          story_text:
-            document.getElementById(
-              "aboutStoryTextInput"
-            ).value,
-
-          story_image:
-            storyImage,
-
-          pharmacies_value:
-            document.getElementById(
-              "aboutPharmaciesValue"
-            ).value,
-
-          pharmacies_label:
-            document.getElementById(
-              "aboutPharmaciesLabel"
-            ).value,
-
-          salons_value:
-            document.getElementById(
-              "aboutSalonsValue"
-            ).value,
-
-          salons_label:
-            document.getElementById(
-              "aboutSalonsLabel"
-            ).value,
-
-          outlets_value:
-            document.getElementById(
-              "aboutOutletsValue"
-            ).value,
-
-          outlets_label:
-            document.getElementById(
-              "aboutOutletsLabel"
-            ).value,
-
-          vision_heading:
-            document.getElementById(
-              "aboutVisionHeading"
-            ).value,
-
-          mission_title:
-            document.getElementById(
-              "aboutMissionTitle"
-            ).value,
-
-          mission_text:
-            document.getElementById(
-              "aboutMissionText"
-            ).value,
-
-          vision_title:
-            document.getElementById(
-              "aboutVisionTitle"
-            ).value,
-
-          vision_text:
-            document.getElementById(
-              "aboutVisionText"
-            ).value
-
-        };
-
-
-        const result =
-          await contentRequest(
-            "/content/editor/about",
-            {
-
-              method:
-                "PUT",
-
-              body:
-                JSON.stringify(
-                  updatedAbout
-                )
-
-            }
-          );
-
-
-        aboutContent =
-          result.data || updatedAbout;
-
-
-        document.getElementById(
-          "aboutStoryImageInput"
-        ).value =
-          "";
-
-
-        renderAboutImage();
-
-
-        showMessage(
-          "About Us content saved"
-        );
-
-
-      } catch (error) {
-
-        showMessage(
-          error.message
-        );
-
-      }
-
+    if (imageInput.files.length) {
+      storyImage = await uploadAboutImage(imageInput.files[0]);
     }
-  );
 
+    const updatedAbout = {
+      story_title: document.getElementById("aboutStoryTitleInput").value,
+
+      story_text: document.getElementById("aboutStoryTextInput").value,
+
+      story_image: storyImage,
+
+      pharmacies_value: document.getElementById("aboutPharmaciesValue").value,
+
+      pharmacies_label: document.getElementById("aboutPharmaciesLabel").value,
+
+      salons_value: document.getElementById("aboutSalonsValue").value,
+
+      salons_label: document.getElementById("aboutSalonsLabel").value,
+
+      outlets_value: document.getElementById("aboutOutletsValue").value,
+
+      outlets_label: document.getElementById("aboutOutletsLabel").value,
+
+      vision_heading: document.getElementById("aboutVisionHeading").value,
+
+      mission_title: document.getElementById("aboutMissionTitle").value,
+
+      mission_text: document.getElementById("aboutMissionText").value,
+
+      vision_title: document.getElementById("aboutVisionTitle").value,
+
+      vision_text: document.getElementById("aboutVisionText").value,
+    };
+
+    const result = await contentRequest("/content/editor/about", {
+      method: "PUT",
+
+      body: JSON.stringify(updatedAbout),
+    });
+
+    aboutContent = result.data || updatedAbout;
+
+    document.getElementById("aboutStoryImageInput").value = "";
+
+    renderAboutImage();
+
+    showMessage("About Us content saved");
+  } catch (error) {
+    showMessage(error.message);
+  }
+});
 
 // =====================================================
 // IMAGE URL FOR DASHBOARD
 // =====================================================
 
-function resolveDashboardImage(
-  path
-) {
-
-  if (!path) {
-    return "";
-  }
-
-
-  // Existing website asset
-
-  if (
-    path.startsWith(
-      "./assets/"
-    )
-  ) {
-
-    return path;
-
-  }
-
-
-  // External image
-
-  if (
-    path.startsWith(
-      "http://"
-    )
-    ||
-    path.startsWith(
-      "https://"
-    )
-  ) {
-
-    return path;
-
-  }
-
-
-  // Flask uploaded image
-
-  return (
-    `${API_BASE_URL}/images/${path}`
-  );
-
+function resolveDashboardImage(path) {
+  return GemMedia.source(path) || "./assets/product-placeholder.svg";
 }
+function showMessage(text) {
+  const message = document.getElementById("message");
 
+  message.textContent = text;
 
-// =====================================================
-// UI MESSAGE
-// =====================================================
+  message.style.display = "block";
 
-function showMessage(
-  text
-) {
+  clearTimeout(showMessage.timer);
 
-  const message =
-    document.getElementById(
-      "message"
-    );
-
-
-  message.textContent =
-    text;
-
-
-  message.style.display =
-    "block";
-
-
-  clearTimeout(
-    showMessage.timer
-  );
-
-
-  showMessage.timer =
-    setTimeout(
-      function() {
-
-        message.style.display =
-          "none";
-
-      },
-      3000
-    );
-
+  showMessage.timer = setTimeout(function () {
+    message.style.display = "none";
+  }, 3000);
 }
-
 
 // =====================================================
 // START

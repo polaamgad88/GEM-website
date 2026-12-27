@@ -73,6 +73,10 @@ def mock(route):
         result = {"data": one}
     elif path.startswith("product/"):
         return route.fulfill(status=404, body="")
+    elif path == "products/reports/top-sold/public" and q.get("brand") == [
+        "Hair Burst"
+    ]:
+        return route.fulfill(status=503, body="")
     elif path.startswith("products/"):
         result = {"data": [one, two]}
     elif path == "contact-us/form":
@@ -142,6 +146,14 @@ with sync_playwright() as p:
             assert L("footer select option").count() > 100
             if f.stem == "index":
                 expect(L("#latest-products-list a")).to_have_count(2)
+                expect(L("#top a")).to_have_count(2)
+                expect(L("#top").locator("..").locator("h2")).to_have_text(
+                    "Browse this brand"
+                )
+                L("#topBrand").select_option("Zero Frizz")
+                expect(L("#top").locator("..").locator("h2")).to_have_text(
+                    "Top products by brand"
+                )
                 L("#next").click()
                 assert "Karseell" in L(".campaign").get_attribute("href")
                 if width < 1021:

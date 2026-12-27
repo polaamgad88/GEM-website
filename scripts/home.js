@@ -32,28 +32,57 @@ $("#next").onclick = () => slide(1);
 function collection(host, select, url) {
   let active;
   const cache = new Map();
+  const heading =
+    host.id === "top" ? host.closest("section").querySelector("h2") : null;
   async function load() {
     const brand = select.value,
       params = new URLSearchParams();
     if (brand !== "all") params.set("brand", brand);
     active?.abort();
     const task = (active = new AbortController());
+    if (heading) heading.textContent = "Top products by brand";
     if (cache.has(brand)) return C.render(host, cache.get(brand));
     C.status(host, "Loading products…", null, true);
     try {
       const response = await C.request(url, { params, signal: task.signal });
       if (active !== task) return;
       const list = C.products(response.data);
+      if (heading && !list.length) throw new Error("No rankings");
       cache.set(brand, list);
       C.render(host, list);
     } catch {
-      if (active === task) C.status(host, "Could not load products.", load);
+      if (active !== task) return;
+      if (heading) {
+        heading.textContent = "Browse this brand";
+        params.set("per_page", "3");
+        try {
+          const response = await C.request("/shop", {
+            params,
+            signal: task.signal,
+          });
+          if (active !== task) return;
+          const list = C.products(response.data)
+            .filter((p) => key(p.brand) === key(brand))
+            .slice(0, 3);
+          return C.render(host, list);
+        } catch {
+          if (active !== task) return;
+        }
+      }
+      C.status(host, "Could not load products.", load);
     }
   }
   select.onchange = load;
   load();
 }
-for (const name of ["Hair Burst", "Zero Frizz", "Karseell", "REVOX JUST", "Momento", "Disaar"])
+for (const name of [
+  "Hair Burst",
+  "Zero Frizz",
+  "Karseell",
+  "REVOX JUST",
+  "Momento",
+  "Disaar",
+])
   $("#topBrand").add(new Option(name, name));
 collection($("#latest-products-list"), $("#brandFilter"), "/products/latest");
 collection($("#top"), $("#topBrand"), "/products/reports/top-sold/public");

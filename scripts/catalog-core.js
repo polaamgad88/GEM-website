@@ -2,12 +2,14 @@
 (function (root) {
   "use strict";
   const clean = (value) =>
-    typeof value === "string" && !/^(?:nan|none|null|undefined|n\/a)$/i.test(value.trim())
+    typeof value === "string" &&
+    !/^(?:nan|none|null|undefined|n\/a)$/i.test(value.trim())
       ? value.trim().replace(/\s+/g, " ")
       : "";
   const key = (value) => clean(value).toLocaleLowerCase("en");
   const validId = (value) =>
-    (typeof value === "string" || (typeof value === "number" && Number.isSafeInteger(value))) &&
+    (typeof value === "string" ||
+      (typeof value === "number" && Number.isSafeInteger(value))) &&
     /^(?:[1-9]\d*)$/.test(String(value)) &&
     Number.isSafeInteger(Number(value));
   function barcode(value) {
@@ -20,24 +22,39 @@
     return /^[A-Za-z0-9][A-Za-z0-9._ -]{0,99}$/.test(text) ? text : "";
   }
   function normalizeProduct(raw) {
-    if (!raw || typeof raw !== "object" || !validId(raw.product_id) || !clean(raw.product_name))
+    if (
+      !raw ||
+      typeof raw !== "object" ||
+      !validId(raw.product_id) ||
+      !clean(raw.product_name)
+    )
       return null;
     return {
       id: String(raw.product_id),
       name: clean(raw.product_name),
       barcode: barcode(raw.bar_code),
       brand: clean(raw.brand_name) || clean(raw.brand),
-      category: clean(raw.category_name) || clean(raw.category) || clean(raw.product_type),
-      type: clean(raw.product_type) || clean(raw.category) || clean(raw.category_name),
+      category:
+        clean(raw.category_name) ||
+        clean(raw.category) ||
+        clean(raw.product_type),
+      type:
+        clean(raw.product_type) ||
+        clean(raw.category) ||
+        clean(raw.category_name),
       description: clean(raw.description),
-      features: Array.isArray(raw.features) ? raw.features.map(clean).filter(Boolean) : [],
+      features: Array.isArray(raw.features)
+        ? raw.features.map(clean).filter(Boolean)
+        : [],
       image: clean(raw.image_url) || clean(raw.photo_url) || clean(raw.image),
     };
   }
   function products(rows) {
     if (!Array.isArray(rows)) throw new Error("Invalid catalog response");
     const seen = new Set();
-    return rows.map(normalizeProduct).filter((p) => p && !seen.has(p.id) && seen.add(p.id));
+    return rows
+      .map(normalizeProduct)
+      .filter((p) => p && !seen.has(p.id) && seen.add(p.id));
   }
   function options(rows) {
     if (!Array.isArray(rows)) throw new Error("Invalid filter response");
@@ -46,7 +63,9 @@
       const label = clean(typeof row === "string" ? row : row?.name);
       if (label && !values.has(key(label))) values.set(key(label), label);
     }
-    return [...values.values()].sort((a, b) => a.localeCompare(b, "en", { sensitivity: "base" }));
+    return [...values.values()].sort((a, b) =>
+      a.localeCompare(b, "en", { sensitivity: "base" }),
+    );
   }
 
   function imageCandidates(p, base) {
@@ -66,11 +85,16 @@
       } catch {}
     }
     const code = barcode(p.barcode);
-    if (code) urls.add(new URL("images/" + encodeURIComponent(code) + ".jpg", root).href);
+    if (code)
+      urls.add(
+        new URL("images/" + encodeURIComponent(code) + ".jpg", root).href,
+      );
     return [...urls];
   }
   function label(s) {
-    return Object.hasOwn(inventory.labels, key(s)) ? inventory.labels[key(s)] : s;
+    return Object.hasOwn(inventory.labels, key(s))
+      ? inventory.labels[key(s)]
+      : s;
   }
   function groupOf(type) {
     return Object.keys(inventory.groups).find((g) =>
@@ -103,7 +127,10 @@
     const cancel = () => controller.abort();
     if (signal?.aborted) cancel();
     else signal?.addEventListener("abort", cancel, { once: true });
-    const timeout = setTimeout(cancel, 12000);
+    const timeout = setTimeout(
+      cancel,
+      path.includes("/reports/") ? 10000 : 22000,
+    );
     try {
       const response = await fetch(url, {
         method: body ? "POST" : "GET",
@@ -120,10 +147,12 @@
       }
       if (body) {
         const result =
-          response.headers.get("content-type")?.includes("json") && response.status !== 204
+          response.headers.get("content-type")?.includes("json") &&
+          response.status !== 204
             ? await response.json()
             : {};
-        if (result?.success === false || result?.error) throw Error("Submission rejected");
+        if (result?.success === false || result?.error)
+          throw Error("Submission rejected");
         return result;
       }
       return await response.json();
@@ -135,7 +164,10 @@
   const cache = new Map();
   function metadata(kind) {
     if (!cache.has(kind) || Date.now() > cache.get(kind).expires) {
-      const endpoint = kind === "brand" ? "/products/unique_brands" : "/products/unique_categories";
+      const endpoint =
+        kind === "brand"
+          ? "/products/unique_brands"
+          : "/products/unique_categories";
       const field = kind === "brand" ? "brands" : "productTypes";
       const promise = request(endpoint)
         .then((data) => options(data?.[field]))
@@ -189,12 +221,16 @@
   function card(p, top = false) {
     const item = node(
       "div",
-      top ? "tp-item w-dyn-item gem-product-card" : "product-item w-dyn-item gem-product-card",
+      top
+        ? "tp-item w-dyn-item gem-product-card"
+        : "product-item w-dyn-item gem-product-card",
     );
     item.setAttribute("role", "listitem");
     const link = node(
       "a",
-      top ? "tp-block w-inline-block gem-card-link" : "product-block w-inline-block gem-card-link",
+      top
+        ? "tp-block w-inline-block gem-card-link"
+        : "product-block w-inline-block gem-card-link",
     );
     link.href = `./product.html?id=${encodeURIComponent(p.id)}`;
     const media = node("div", "gem-card-media");
@@ -228,7 +264,10 @@
   function render(container, list, { append = false, top = false } = {}) {
     if (!append) container.replaceChildren();
     if (!list.length && !append)
-      return status(container, "No products found. Try another brand or category.");
+      return status(
+        container,
+        "No products found. Try another brand or category.",
+      );
     container.setAttribute("role", "list");
     const frag = document.createDocumentFragment();
     list.forEach((p) => frag.append(card(p, top)));

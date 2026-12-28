@@ -10,7 +10,7 @@ All 13 HTML paths remain addressable. Each public page loads deferred scripts in
 | shell.js | Navigation, footer and brand and category directories |
 | taxonomy.js | Reviewed inventory labels, original backend aliases and brand snapshot |
 | products.js | Search suggestions on public pages, shop filters, sort, history and append pagination |
-| home.js | Campaign controls and independently cancelable latest and ranked collections |
+| home.js | Automatic campaign and Top Products rotation, moving partner strip, and independently cancelable latest and ranked collections |
 | product.js | ID verification, details and optional same-brand recommendations |
 | content.js, events.js | Managed public content with reviewed static fallbacks and event archive |
 | contact-us.js | Validated multipart submission and explicit delivery status |

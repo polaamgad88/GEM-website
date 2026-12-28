@@ -4,13 +4,12 @@
   const C = GemCatalog;
   const $ = (selector) => document.querySelector(selector);
   const SORT = { az: "alpha_asc", za: "alpha_desc", new: "date_new_old", old: "date_old_new" };
-  const state = { q: "", brands: [], types: [], price: "", sort: "alpha_asc", page: 1, totalPages: 1 };
+  const state = { q: "", brands: [], types: [], sort: "alpha_asc", page: 1, totalPages: 1 };
   let container,
     more,
     active,
     seen = new Set(),
-    loading = false,
-    priceTimer;
+    loading = false;
   function readUrl() {
     const p = new URLSearchParams(location.search);
     state.q = C.clean(p.get("q")).slice(0, 200);
@@ -34,8 +33,6 @@
           return group ? inventory.groups[group] : [v];
         }),
     );
-    const price = p.get("price");
-    state.price = price !== null && /^\d+(\.\d+)?$/.test(price) && Number(price) <= 2000 ? price : "";
     state.sort = Object.values(SORT).includes(p.get("sort")) ? p.get("sort") : "alpha_asc";
     state.page = 1;
   }
@@ -44,7 +41,6 @@
     if (state.q) p.set("q", state.q);
     state.brands.forEach((v) => p.append("brand", v));
     state.types.forEach((v) => p.append("type", v));
-    if (state.price !== "") p.set("price", state.price);
     if (state.sort !== "alpha_asc") p.set("sort", state.sort);
     return p;
   }
@@ -68,14 +64,6 @@
               values.some((v) => C.key(v) === C.key(x)),
             )),
         );
-    const slider = $("#priceRange");
-    if (slider) {
-      slider.value = state.price || slider.max;
-      const label = $("#priceValue");
-      if (label)
-        label.textContent =
-          state.price === "" ? "Any price" : `LE ${Number(state.price).toLocaleString()}`;
-    }
     const sort = $(".sort-dropdown");
     if (sort) sort.value = Object.keys(SORT).find((k) => SORT[k] === state.sort) || "az";
   }
@@ -88,7 +76,6 @@
   async function load(append = false) {
     if (!container || (append && (loading || state.page >= state.totalPages))) return;
     document.querySelector(".gem-append-error")?.remove();
-    clearTimeout(priceTimer);
     chips();
     active?.abort();
     const controller = new AbortController();
@@ -150,12 +137,14 @@
     const group = C.node("details", "gem-filter-group");
     const summary = C.node("summary", "", label);
     group.append(summary);
+    group.open = true;
     const body = C.node("div", "gem-filter-options");
     const field = C.node("input", "gem-filter-search");
     field.type = "search";
     field.placeholder = `Find ${label.toLowerCase()}`;
     field.setAttribute("aria-label", field.placeholder);
     body.append(field);
+    const rows = [];
     for (const [label, raw] of C.grouped(values)) {
       const value = raw[0];
       const row = C.node("label", "gem-filter-option");
@@ -169,12 +158,23 @@
       );
       row.append(check, document.createTextNode(label));
       body.append(row);
+      rows.push(row);
     }
-    field.addEventListener("input", () =>
-      body
-        .querySelectorAll("label")
-        .forEach((el) => (el.hidden = !C.key(el.textContent).includes(C.key(field.value)))),
-    );
+    let expanded = false;
+    const more = C.node("button", "filter-more", "Show more");
+    more.type = "button";
+    function update() {
+      const term = C.key(field.value);
+      const matches = rows.filter((row) => C.key(row.textContent).includes(term));
+      matches.forEach((row, index) => { row.hidden = !term && !expanded && index >= 7; });
+      rows.filter((row) => !matches.includes(row)).forEach((row) => { row.hidden = true; });
+      more.hidden = !!term || matches.length <= 7;
+      more.textContent = expanded ? "Show less" : `Show all ${matches.length} ${label.toLowerCase()}s`;
+    }
+    more.onclick = () => { expanded = !expanded; update(); };
+    field.addEventListener("input", update);
+    body.append(more);
+    update();
     group.append(body);
     return group;
   }
@@ -195,7 +195,6 @@
       );
       if (
         !host.contains(document.activeElement) &&
-        !host.querySelector("[open]") &&
         [...brands, ...types].some((t) => ![...snapshot.brand, ...snapshot.type].includes(t))
       )
         display(brands, types);
@@ -232,7 +231,6 @@
       host.append(b);
     }
     if (state.q) add("Search: " + state.q, () => (state.q = ""));
-    if (state.price) add("Up to EGP " + state.price, () => (state.price = ""));
     for (const field of ["types", "brands"]) {
       const group =
         field === "types" &&
@@ -354,20 +352,6 @@
       syncUrl();
       load();
     });
-    const slider = $("#priceRange");
-    slider?.addEventListener("input", () => {
-      state.price = slider.value === slider.max ? "" : slider.value;
-      const label = $("#priceValue");
-      if (label)
-        label.textContent =
-          state.price === "" ? "Any price" : `LE ${Number(state.price).toLocaleString()}`;
-      clearTimeout(priceTimer);
-      priceTimer = setTimeout(() => {
-        state.page = 1;
-        syncUrl();
-        load();
-      }, 250);
-    });
     $("#view").onchange = (e) => (container.dataset.view = e.target.value);
     more?.addEventListener("click", (e) => {
       e.preventDefault();
@@ -376,7 +360,7 @@
     const reset = C.node("button", "gem-retry gem-reset", "Clear filters");
     reset.type = "button";
     reset.addEventListener("click", () => {
-      Object.assign(state, { q: "", brands: [], types: [], price: "", sort: "alpha_asc", page: 1 });
+      Object.assign(state, { q: "", brands: [], types: [], sort: "alpha_asc", page: 1 });
       syncControls();
       syncUrl();
       load();

@@ -8,19 +8,20 @@
     <meta name="referrer" content="strict-origin-when-cross-origin" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; connect-src 'self' https://order-app.gemegypt.net; img-src 'self' https://order-app.gemegypt.net; object-src 'none'; base-uri 'none'; form-action 'self'"
+      content="default-src 'self'; connect-src 'self' https://order-app.gemegypt.net; img-src 'self' https://order-app.gemegypt.net; frame-src https://www.instagram.com; object-src 'none'; base-uri 'none'; form-action 'self'"
     />
-    <link rel="stylesheet" href="./styles/site.css?v=20261228.4" />
+    <link rel="stylesheet" href="./styles/site.css?v=20261228.5" />
     <link rel="preconnect" href="https://order-app.gemegypt.net" crossorigin />
-    <script src="./scripts/config.js?v=20261228.4" defer></script>
-    <script src="./scripts/catalog-config.js?v=20261228.4" defer></script>
-    <script src="./scripts/media.js?v=20261228.4" defer></script>
-    <script src="./scripts/taxonomy.js?v=20261228.4" defer></script>
-    <script src="./scripts/catalog-core.js?v=20261228.4" defer></script>
-    <script src="./scripts/shell.js?v=20261228.4" defer></script>
-    <script src="./scripts/products.js?v=20261228.4" defer></script>
-    <script src="./scripts/misses.js?v=20261228.4" defer></script>
-    <script src="./scripts/home.js?v=20261228.4" defer></script>
+    <script src="./scripts/config.js?v=20261228.5" defer></script>
+    <script src="./scripts/catalog-config.js?v=20261228.5" defer></script>
+    <script src="./scripts/media.js?v=20261228.5" defer></script>
+    <script src="./scripts/taxonomy.js?v=20261228.5" defer></script>
+    <script src="./scripts/catalog-core.js?v=20261228.5" defer></script>
+    <script src="./scripts/shell.js?v=20261228.5" defer></script>
+    <script src="./scripts/products.js?v=20261228.5" defer></script>
+    <script src="./scripts/misses.js?v=20261228.5" defer></script>
+    <script src="./scripts/home.js?v=20261228.5" defer></script>
+    <script src="./scripts/reels.js?v=20261228.5" defer></script>
   </head>
   <body data-page="index">
     <a href="#main" class="skip">Skip to content</a>
@@ -47,7 +48,7 @@
         </div>
         <div id="edits" class="tiles"></div>
       </section>
-      <section class="brand-showcase"><div class="row"><h2>Our brands</h2><a href="brands.html">Explore all brands →</a></div><div class="brand-showcase-grid"><a href="shop.html?brand=Zero%20Frizz"><img src="assets/zero%20frizz.webp" alt="Zero Frizz" loading="lazy"></a><a href="shop.html?brand=Hair%20Burst"><img src="assets/hair%20burst.webp" alt="Hair Burst" loading="lazy"></a><a href="shop.html?brand=Karseell"><img src="assets/karseell-bg.webp" alt="Karseell" loading="lazy"></a><a href="shop.html?brand=REVOX%20JUST"><img src="assets/revox-bg.webp" alt="REVOX JUST" loading="lazy"></a><a href="shop.html?brand=Momento"><img src="assets/momento-bg.webp" alt="Momento" loading="lazy"></a><a href="shop.html?brand=Disaar"><img src="assets/disaar-bg.webp" alt="Disaar" loading="lazy"></a></div></section>
+      <section class="brand-showcase"><div class="row"><h2>Our brands</h2><button type="button" class="text-action" id="browseBrands">Explore all brands →</button></div><div class="brand-showcase-grid"><a href="shop.html?brand=Zero%20Frizz"><img src="assets/zero%20frizz.webp" alt="Zero Frizz" loading="lazy"></a><a href="shop.html?brand=Hair%20Burst"><img src="assets/hair%20burst.webp" alt="Hair Burst" loading="lazy"></a><a href="shop.html?brand=Karseell"><img src="assets/karseell-bg.webp" alt="Karseell" loading="lazy"></a><a href="shop.html?brand=REVOX%20JUST"><img src="assets/revox-bg.webp" alt="REVOX JUST" loading="lazy"></a><a href="shop.html?brand=Momento"><img src="assets/momento-bg.webp" alt="Momento" loading="lazy"></a><a href="shop.html?brand=Disaar"><img src="assets/disaar-bg.webp" alt="Disaar" loading="lazy"></a></div></section>
       <section>
         <div class="row">
           <h2>Latest products</h2>
@@ -58,6 +59,7 @@
         <div class="grid five" id="latest-products-list" role="list"></div>
       </section>
       <section class="top-products"><div class="row"><h2>Top Products</h2><div class="top-controls"><button id="topPrev" aria-label="Previous brand">←</button><select id="topBrand" aria-label="Top products brand"></select><button id="topNext" aria-label="Next brand">→</button></div></div><div class="top-products-layout"><a id="topCampaign" href="shop.html?brand=Disaar"><img id="topCampaignImage" src="assets/disaar-bg.webp" alt="Disaar campaign" loading="lazy"></a><div id="top" class="top-product-cards grid" role="list"></div></div></section>
+      <section id="reels" class="reels-section"><div class="row"><div><p class="eyebrow">GEM stories</p><h2>From our creators</h2></div><div class="reel-controls"><button id="reelPrev" aria-label="Previous reels">←</button><button id="reelNext" aria-label="Next reels">→</button></div></div><div id="reelTrack" class="reel-track" aria-label="Creator reels"></div></section>
       <section>
         <div class="tiles duo">
           <a class="tile" href="about.html"

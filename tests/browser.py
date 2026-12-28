@@ -120,7 +120,8 @@ with sync_playwright() as p:
                     path=os.environ["CAPTURE"]
                     + str(width)
                     + path.split(".")[0]
-                    + ".png"
+                    + ".png",
+                    full_page=bool(os.getenv("CAPTURE_FULL")),
                 )
 
         L = tab.locator
@@ -146,19 +147,44 @@ with sync_playwright() as p:
             assert L("footer select option").count() > 100
             if f.stem == "index":
                 expect(L("#latest-products-list a")).to_have_count(2)
+                L("#topBrand").select_option("Hair Burst")
                 expect(L("#top a")).to_have_count(2)
-                expect(L("#top").locator("..").locator("h2")).to_have_text(
+                expect(L(".top-products h2")).to_have_text(
                     "Browse this brand"
                 )
                 L("#topBrand").select_option("Zero Frizz")
-                expect(L("#top").locator("..").locator("h2")).to_have_text(
+                expect(L(".top-products h2")).to_have_text(
                     "Top products by brand"
                 )
-                L("#next").click()
-                assert "Karseell" in L(".campaign").get_attribute("href")
+                L(".hero-next").click()
+                expect(L(".hero-slide.is-active")).to_have_attribute("href", "shop.html?brand=Karseell")
+                L(".hero-dots button").last.click()
+                expect(L(".hero-slide.is-active")).to_have_attribute("href", "shop.html?brand=Cristal%20Ravita")
+                expect(L("#topCampaign")).to_have_attribute("href", "./shop.html?brand=Zero+Frizz")
+                L("#topNext").click()
+                expect(L("#topBrand")).to_have_value("Hair Burst")
+                if width == 375:
+                    cards = L("#top .gem-card-link")
+                    assert cards.first.bounding_box()["width"] > 300
+                    assert L("#top").bounding_box()["height"] < 700
+                expect(L(".store-link")).to_have_attribute("href", "https://gihanbeauty.com/")
+                if width == 375:
+                    expect(L(".store-link")).to_be_visible()
+                logo = L("header .logo").bounding_box()
+                assert abs(logo["x"] + logo["width"] / 2 - width / 2) < 3
+                assert tab.evaluate('getComputedStyle(document.querySelector(".partners")).animationName') == "partners-scroll"
+                if width == 1440:
+                    before = tab.evaluate('getComputedStyle(document.querySelector(".partners")).transform')
+                    tab.wait_for_timeout(250)
+                    after = tab.evaluate('getComputedStyle(document.querySelector(".partners")).transform')
+                    assert before != after
+                    tab.wait_for_timeout(5100)
+                    expect(L(".hero-slide.is-active")).to_have_attribute("href", "shop.html?brand=Schick")
+                assert L(".partners a").count() >= 2 * 20
+                expect(L(".about-feature img").first).to_be_visible()
                 if width < 1021:
                     L("#menu").click()
-                L("#nav summary").click()
+                L("#categoryMenu summary").click()
                 expect(L("#mega a").first).to_be_visible()
                 tab.keyboard.press("Escape")
             if f.stem == "events":

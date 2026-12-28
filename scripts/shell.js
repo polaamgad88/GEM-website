@@ -22,17 +22,27 @@ const socials = {
 function navigation() {
   const head = $("header");
   // Constant markup only. All remote data is inserted via DOM properties.
-  head.innerHTML = `<div class="bar"><a class="logo" href="index.html"><img width="104" height="74" src="assets/gem-logo.webp" alt="GEM Egypt home"></a>
- <button id="menu" aria-expanded="false" aria-controls="nav">Menu</button>
- <nav id="nav" aria-label="Main"><a href="shop.html">Catalog</a><details><summary>Categories</summary><div id="mega"></div></details><a href="brands.html">Brands</a><a href="about.html">About</a><a href="blog.html">Creators</a><a href="events.html">Events</a><a href="contact-us.html">Contact</a></nav>
- <form role="search" action="shop.html"><input class="search-input" type="search" name="q" maxlength="200" placeholder="Search products" aria-label="Search products" autocomplete="off"><button class="search-btn" aria-label="Search"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg></button></form></div>`;
+  head.innerHTML = `<div class="header-main">
+   <div class="header-left"><div class="social-nav" id="headerSocial"></div><form role="search" action="shop.html"><input class="search-input" type="search" name="q" maxlength="200" placeholder="Search products" aria-label="Search products" autocomplete="off"><button class="search-btn" aria-label="Search"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg></button></form></div>
+   <a class="logo" href="index.html"><img width="144" height="82" src="assets/gem-logo.webp" alt="GEM Egypt home"></a>
+   <div class="header-right"><a class="header-contact" href="contact-us.html">Contact us</a><a class="store-link" href="https://gihanbeauty.com/" rel="noopener noreferrer">STORE <span aria-hidden="true">↗</span></a><button id="menu" aria-expanded="false" aria-controls="nav">Menu</button></div></div>
+   <nav id="nav" aria-label="Main">
+     <a href="shop.html">Catalog</a>
+     <details id="brandMenu"><summary>Brands</summary><div class="nav-panel" id="brandPanel"><a href="brands.html">Explore all brands →</a><div id="featuredBrands" class="nav-brand-links"></div></div></details>
+     <details id="categoryMenu"><summary>Categories</summary><div class="nav-panel" id="mega"></div></details>
+     <a href="about.html">About us</a><a href="blog.html">Creators</a><a href="events.html">Events</a>
+     <a class="mobile-store-link" href="https://gihanbeauty.com/" rel="noopener noreferrer">Visit our store ↗</a>
+   </nav>`;
+  social($("#headerSocial"), socials);
+  for (const brand of ["Zero Frizz", "Hair Burst", "Karseell", "REVOX JUST", "Momento", "Disaar"])
+    $("#featuredBrands").append(link(brand, shopLink("brand", brand)));
   const nav = $("#nav"),
     menu = $("#menu"),
-    details = $("#nav details");
+    details = [...document.querySelectorAll("#nav details")];
   const toggle = (on) => {
     nav.classList.toggle("open", on);
     menu.setAttribute("aria-expanded", String(on));
-    if (!on) details.open = false;
+    if (!on) details.forEach((detail) => (detail.open = false));
   };
   menu.onclick = () => toggle(!nav.classList.contains("open"));
   document.addEventListener("click", (e) => {
@@ -40,15 +50,17 @@ function navigation() {
   });
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
-      if (details.open) {
-        details.open = false;
-        details.querySelector("summary").focus();
+      const opened = details.find((detail) => detail.open);
+      if (opened) {
+        opened.open = false;
+        opened.querySelector("summary").focus();
       } else if (nav.classList.contains("open")) {
         toggle(false);
         menu.focus();
       }
     }
   });
+  details.forEach((detail) => detail.addEventListener("toggle", () => { if (detail.open) details.filter((other) => other !== detail).forEach((other) => (other.open = false)); }));
   for (const a of nav.querySelectorAll("a"))
     if (a.getAttribute("href") === page + ".html") a.setAttribute("aria-current", "page");
   const footer = $("footer");

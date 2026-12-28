@@ -12,23 +12,45 @@ for (const [name, file] of [
   a.prepend(image);
   $("#edits").append(a);
 }
-const campaigns = [
-  ["Schick", "intuition.jpeg", "intuition mobile.jpeg"],
-  ["Karseell", "karseell-banner.jpeg", "karseell mobile.jpeg"],
-  ["Cristal Ravita", "ravita-banner.jpeg", "ravita mobile.jpg.jpeg"],
-];
+const slides = [...document.querySelectorAll(".hero-slide")];
+const dots = [...document.querySelectorAll(".hero-dots button")];
 let current = 0;
-function slide(delta) {
-  current = (current + delta + campaigns.length) % campaigns.length;
-  const [brand, desktop, mobile] = campaigns[current];
-  $(".campaign").href = shopLink("brand", brand);
-  $(".campaign source").srcset = "assets/" + encodeURIComponent(mobile);
-  $(".campaign img").src = "assets/" + desktop;
-  $(".campaign img").alt = "Browse " + brand;
+let bannerTimer;
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
+function showBanner(index) {
+  current = (index + slides.length) % slides.length;
+  slides.forEach((slide, i) => {
+    const active = i === current;
+    slide.classList.toggle("is-active", active);
+    slide.setAttribute("aria-hidden", String(!active));
+    slide.tabIndex = active ? 0 : -1;
+    if (active) slide.querySelector("img").loading = "eager";
+    if (active) dots[i].setAttribute("aria-current", "true");
+    else dots[i].removeAttribute("aria-current");
+  });
 }
-slide(0);
-$("#prev").onclick = () => slide(-1);
-$("#next").onclick = () => slide(1);
+function startBanner() {
+  clearInterval(bannerTimer);
+  if (!reduceMotion.matches) bannerTimer = setInterval(() => showBanner(current + 1), 5000);
+}
+$(".hero-previous").onclick = () => { showBanner(current - 1); startBanner(); };
+$(".hero-next").onclick = () => { showBanner(current + 1); startBanner(); };
+dots.forEach((dot, i) => dot.onclick = () => { showBanner(i); startBanner(); });
+const banner = $(".hero-showcase");
+banner.addEventListener("mouseenter", () => clearInterval(bannerTimer));
+banner.addEventListener("mouseleave", startBanner);
+banner.addEventListener("focusin", () => clearInterval(bannerTimer));
+banner.addEventListener("focusout", () => { if (!banner.contains(document.activeElement)) startBanner(); });
+document.addEventListener("visibilitychange", () => document.hidden ? clearInterval(bannerTimer) : startBanner());
+reduceMotion.addEventListener("change", startBanner);
+startBanner();
+const partnerTrack = $(".partners");
+partnerTrack.append(...[...partnerTrack.children].map((item) => {
+  const clone = item.cloneNode(true);
+  clone.setAttribute("aria-hidden", "true");
+  clone.tabIndex = -1;
+  return clone;
+}));
 function collection(host, select, url) {
   let active;
   const cache = new Map();
@@ -75,14 +97,39 @@ function collection(host, select, url) {
   select.onchange = load;
   load();
 }
-for (const name of [
-  "Hair Burst",
-  "Zero Frizz",
-  "Karseell",
-  "REVOX JUST",
-  "Momento",
-  "Disaar",
-])
-  $("#topBrand").add(new Option(name, name));
+const topBrandImages = {
+  Disaar: "disaar-bg.webp",
+  "Zero Frizz": "zero frizz.webp",
+  "Hair Burst": "hair burst.webp",
+  Karseell: "karseell-bg.webp",
+  "REVOX JUST": "revox-bg.webp",
+  Momento: "momento-bg.webp",
+};
+const topSelect = $("#topBrand");
+for (const name of Object.keys(topBrandImages)) topSelect.add(new Option(name, name));
+function updateTopCampaign() {
+  const brand = topSelect.value;
+  $("#topCampaign").href = shopLink("brand", brand);
+  $("#topCampaignImage").src = "assets/" + encodeURIComponent(topBrandImages[brand]);
+  $("#topCampaignImage").alt = brand + " campaign";
+}
+topSelect.addEventListener("change", updateTopCampaign);
+$("#topPrev").onclick = () => { topSelect.selectedIndex = (topSelect.selectedIndex - 1 + topSelect.length) % topSelect.length; topSelect.dispatchEvent(new Event("change")); };
+$("#topNext").onclick = () => { topSelect.selectedIndex = (topSelect.selectedIndex + 1) % topSelect.length; topSelect.dispatchEvent(new Event("change")); };
+updateTopCampaign();
 collection($("#latest-products-list"), $("#brandFilter"), "/products/latest");
-collection($("#top"), $("#topBrand"), "/products/reports/top-sold/public");
+collection($("#top"), topSelect, "/products/reports/top-sold/public");
+let topTimer;
+const topSection = $(".top-products");
+function startTopRotation() {
+  clearInterval(topTimer);
+  if (!reduceMotion.matches && !document.hidden)
+    topTimer = setInterval(() => $("#topNext").click(), 9000);
+}
+topSection.addEventListener("mouseenter", () => clearInterval(topTimer));
+topSection.addEventListener("mouseleave", startTopRotation);
+topSection.addEventListener("focusin", () => clearInterval(topTimer));
+topSection.addEventListener("focusout", () => { if (!topSection.contains(document.activeElement)) startTopRotation(); });
+document.addEventListener("visibilitychange", () => document.hidden ? clearInterval(topTimer) : startTopRotation());
+reduceMotion.addEventListener("change", startTopRotation);
+startTopRotation();

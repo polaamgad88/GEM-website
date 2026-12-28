@@ -28,15 +28,16 @@
       <a href="contact-us.html">Contact</a>
     </header>
     <main id="main" tabindex="-1">
-      <section class="hero">
-        <div>
-          <p class="eyebrow">GEM Egypt &nbsp; / &nbsp; Since 1992</p>
-          <h1>Beauty &amp; <br />personal care</h1>
-          <p>Explore our portfolio of international beauty brands distributed across Egypt.</p>
-          <a class="button" href="shop.html">Explore the catalog &nbsp; →</a>
+      <section class="hero-showcase" aria-label="Featured campaigns">
+        <div class="hero-slides" id="heroSlides">
+          <a class="hero-slide is-active" href="shop.html?brand=Schick" aria-label="Browse Schick"><picture><source media="(max-width:620px)" srcset="assets/intuition%20mobile.jpeg"><img src="assets/intuition.jpeg" alt="Schick Intuition campaign" fetchpriority="high"></picture></a>
+          <a class="hero-slide" href="shop.html?brand=Karseell" aria-label="Browse Karseell" aria-hidden="true" tabindex="-1"><picture><source media="(max-width:620px)" srcset="assets/karseell%20mobile.jpeg"><img src="assets/karseell-banner.jpeg" alt="Karseell campaign" loading="lazy"></picture></a>
+          <a class="hero-slide" href="shop.html?brand=Cristal%20Ravita" aria-label="Browse Cristal Ravita" aria-hidden="true" tabindex="-1"><picture><source media="(max-width:620px)" srcset="assets/ravita%20mobile.jpg.jpeg"><img src="assets/ravita-banner.jpeg" alt="Cristal Ravita campaign" loading="lazy"></picture></a>
         </div>
-        <img src="assets/haircare-image.webp" alt="" fetchpriority="high" />
+        <button class="hero-control hero-previous" aria-label="Previous banner">‹</button><button class="hero-control hero-next" aria-label="Next banner">›</button>
+        <div class="hero-dots" role="group" aria-label="Choose banner"><button aria-label="Show Schick banner" aria-current="true"></button><button aria-label="Show Karseell banner"></button><button aria-label="Show Cristal Ravita banner"></button></div>
       </section>
+      <section class="about-feature"><div><img src="assets/pmg.png" alt="The revolution of beauty, 100+ international brands"><a class="button outline" href="about.html">Learn more →</a></div><div class="about-feature-images"><img src="assets/skincare-image.webp" alt="Beauty and skincare" loading="lazy"><img src="assets/makeup-image.webp" alt="Makeup" loading="lazy"><img src="assets/haircare-image.webp" alt="Haircare" loading="lazy"></div></section>
       <section>
         <div class="row">
           <h2>Browse by category</h2>
@@ -44,20 +45,7 @@
         </div>
         <div id="edits" class="tiles"></div>
       </section>
-      <section>
-        <div class="row">
-          <h2>Brand spotlight</h2>
-          <div>
-            <button id="prev" aria-label="Previous campaign">←</button>
-            <button id="next" aria-label="Next campaign">→</button>
-          </div>
-        </div>
-        <a class="campaign"
-          ><picture
-            ><source media="(max-width:620px)" />
-            <img loading="lazy" alt="Schick Intuition" /></picture
-        ></a>
-      </section>
+      <section class="brand-showcase"><div class="row"><h2>Our brands</h2><a href="brands.html">Explore all brands →</a></div><div class="brand-showcase-grid"><a href="shop.html?brand=Zero%20Frizz"><img src="assets/zero%20frizz.webp" alt="Zero Frizz" loading="lazy"></a><a href="shop.html?brand=Hair%20Burst"><img src="assets/hair%20burst.webp" alt="Hair Burst" loading="lazy"></a><a href="shop.html?brand=Karseell"><img src="assets/karseell-bg.webp" alt="Karseell" loading="lazy"></a><a href="shop.html?brand=REVOX%20JUST"><img src="assets/revox-bg.webp" alt="REVOX JUST" loading="lazy"></a><a href="shop.html?brand=Momento"><img src="assets/momento-bg.webp" alt="Momento" loading="lazy"></a><a href="shop.html?brand=Disaar"><img src="assets/disaar-bg.webp" alt="Disaar" loading="lazy"></a></div></section>
       <section>
         <div class="row">
           <h2>Latest products</h2>
@@ -67,13 +55,7 @@
         </div>
         <div class="grid five" id="latest-products-list" role="list"></div>
       </section>
-      <section>
-        <div class="row">
-          <h2>Top products by brand</h2>
-          <select id="topBrand" aria-label="Featured brand"></select>
-        </div>
-        <div class="grid three" role="list" id="top"></div>
-      </section>
+      <section class="top-products"><div class="row"><h2>Top Products</h2><div class="top-controls"><button id="topPrev" aria-label="Previous brand">←</button><select id="topBrand" aria-label="Top products brand"></select><button id="topNext" aria-label="Next brand">→</button></div></div><div class="top-products-layout"><a id="topCampaign" href="shop.html?brand=Disaar"><img id="topCampaignImage" src="assets/disaar-bg.webp" alt="Disaar campaign" loading="lazy"></a><div id="top" class="top-product-cards grid" role="list"></div></div></section>
       <section>
         <div class="tiles duo">
           <a class="tile" href="about.html"
@@ -85,7 +67,7 @@
       </section>
       <section>
         <h2>Retail partners</h2>
-        <div class="partners">
+        <div class="partners-marquee" aria-label="Our retail partners"><div class="partners">
           <a href="https://www.carrefouregypt.com/mafegy/en" rel="noopener noreferrer"
             ><img src="./assets/carrefour-logo.webp" alt="Carrefour" loading="lazy" /></a
           ><a href="https://spinneys-egypt.com/en" rel="noopener noreferrer"
@@ -133,15 +115,15 @@
           ><a href="https://www.bloompharmacy.com/ar" rel="noopener noreferrer"
             ><img src="./assets/bloom.webp" alt="Bloom" loading="lazy" /></a
           ><a href="https://bim.eg/" rel="noopener noreferrer"
-            ><img src="./assets/bim.webp" alt="Bloom" loading="lazy" /></a
+            ><img src="./assets/bim.webp" alt="BIM" loading="lazy" /></a
           ><a href="https://www.kheirzaman.com//" rel="noopener noreferrer"
-            ><img src="./assets/kher-zaman.webp" alt="Bloom" loading="lazy" /></a
+            ><img src="./assets/kher-zaman.webp" alt="Kheir Zaman" loading="lazy" /></a
           ><a
             href="https://www.facebook.com/negmetheliopolisgamalsalama/?locale=ar_AR"
             rel="noopener noreferrer"
-            ><img src="./assets/negmet-helioples.webp" alt="Bloom" loading="lazy"
+            ><img src="./assets/negmet-helioples.webp" alt="Negmet Heliopolis" loading="lazy"
           /></a>
-        </div>
+        </div></div>
       </section>
     </main>
     <footer></footer>

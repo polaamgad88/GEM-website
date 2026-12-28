@@ -1,5 +1,6 @@
 # 28 December 2026
 
+- Replaced text arrows with consistent chevrons, refreshed the Shopify button, set the homepage tab title to GEM Egypt and added an icon cropped from the existing GEM logo across the site. The banner now slides continuously until explicitly paused; arrow and dot interactions restart its timer.
 - Restored the rotating, responsive original campaign banners, the Revolution of Beauty artwork, six brand campaigns, the Top Products feature, and the moving retail partner strip. Added manual controls, pause behavior, and reduced-motion support.
 - Centered the GEM logo, restored the STORE link to the existing Shopify storefront, and rebuilt desktop and mobile navigation around the catalog, brands and categories. The original creative assets remain in place.
 

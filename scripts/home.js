@@ -16,9 +16,11 @@ const slides = [...document.querySelectorAll(".hero-slide")];
 const dots = [...document.querySelectorAll(".hero-dots button")];
 let current = 0;
 let bannerTimer;
+let bannerPaused = false;
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
 function showBanner(index) {
   current = (index + slides.length) % slides.length;
+  $(".hero-slides").style.transform = `translate3d(-${current * 100}%, 0, 0)`;
   slides.forEach((slide, i) => {
     const active = i === current;
     slide.classList.toggle("is-active", active);
@@ -31,16 +33,23 @@ function showBanner(index) {
 }
 function startBanner() {
   clearInterval(bannerTimer);
-  if (!reduceMotion.matches) bannerTimer = setInterval(() => showBanner(current + 1), 5000);
+  if (!bannerPaused && !reduceMotion.matches && !document.hidden)
+    bannerTimer = setInterval(() => showBanner(current + 1), 5000);
 }
 $(".hero-previous").onclick = () => { showBanner(current - 1); startBanner(); };
 $(".hero-next").onclick = () => { showBanner(current + 1); startBanner(); };
 dots.forEach((dot, i) => dot.onclick = () => { showBanner(i); startBanner(); });
 const banner = $(".hero-showcase");
-banner.addEventListener("mouseenter", () => clearInterval(bannerTimer));
-banner.addEventListener("mouseleave", startBanner);
-banner.addEventListener("focusin", () => clearInterval(bannerTimer));
-banner.addEventListener("focusout", () => { if (!banner.contains(document.activeElement)) startBanner(); });
+const pause = $(".hero-pause");
+pause.onclick = () => {
+  bannerPaused = !bannerPaused;
+  pause.setAttribute("aria-pressed", String(bannerPaused));
+  pause.setAttribute("aria-label", bannerPaused ? "Play banner rotation" : "Pause banner rotation");
+  pause.innerHTML = bannerPaused
+    ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 5 11 7-11 7V5Z"/></svg>'
+    : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg>';
+  startBanner();
+};
 document.addEventListener("visibilitychange", () => document.hidden ? clearInterval(bannerTimer) : startBanner());
 reduceMotion.addEventListener("change", startBanner);
 startBanner();

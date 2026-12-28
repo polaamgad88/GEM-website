@@ -42,6 +42,8 @@ test("default uses the audited JPG convention without speculative retries", () =
 test("matched Drive photo uses the website asset before the order API fallback", () => {
   require("../scripts/product-photo-index.js");
   const urls = C.imageCandidates({ barcode: "023601870308" }, BASE);
+  assert.equal(C.localPhotoUrl({ barcode: "023601870308" }), urls[0]);
+  assert.equal(C.localPhotoUrl({ barcode: "001234567890" }), "");
   assert.deepEqual(urls, [
     "https://gemegypt.com/assets/products/023601870308.jpg",
     `${BASE}/images/023601870308.jpg`,

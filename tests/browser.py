@@ -34,6 +34,7 @@ one = dict(
 two = dict(
     one, product_id=1426, product_name="Test <strong>text</strong>", bar_code="001"
 )
+pictured = dict(one, product_id=4471, bar_code="023601870308")
 calls = []
 errors = []
 
@@ -45,6 +46,8 @@ def mock(route):
     u = urlsplit(req.url)
     q = parse_qs(u.query)
     path = u.path.removeprefix("/api/")
+    if u.path == "/assets/products/023601870308.jpg":
+        return route.fulfill(path="assets/intuition.jpeg", content_type="image/jpeg")
     if req.url.startswith(origin):
         return route.continue_()
     if u.hostname != "order-app.gemegypt.net":
@@ -57,6 +60,8 @@ def mock(route):
         return route.fulfill(status=500, body="missing")
     if path == "shop":
         rows = [one, two]
+        if q.get("sort") == ["date_new_old"]:
+            rows = [two, pictured]
         if q.get("page") == ["2"]:
             if calls.count((path, q)) == 1:
                 return route.fulfill(status=503, body="")
@@ -178,7 +183,7 @@ with sync_playwright() as p:
                 expect(L("#reelCount")).to_have_text("29 / 30")
                 if os.getenv("CAPTURE") and width != 768:
                     L("#reels").screenshot(path=os.environ["CAPTURE"] + str(width) + "reels.png")
-                expect(L("#latest-products-list img").first).to_have_attribute("src", "https://order-app.gemegypt.net/api/images/634158855474.jpg")
+                expect(L("#latest-products-list img").first).to_have_attribute("src", origin + "assets/products/023601870308.jpg")
                 L("#topBrand").select_option("Hair Burst")
                 expect(L("#top a")).to_have_count(2)
                 expect(L(".top-products h2")).to_have_text(

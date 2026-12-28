@@ -68,6 +68,18 @@
     );
   }
 
+  function localPhotoUrl(p) {
+    const code = barcode(p?.barcode);
+    const extension = /^\d{8,14}$/.test(code)
+      ? globalThis.GemProductPhotos?.get(code)
+      : null;
+    return extension
+      ? new URL(
+          `./assets/products/${code}.${extension}`,
+          globalThis.location?.href || "https://gemegypt.com/",
+        ).href
+      : "";
+  }
   function imageCandidates(p, base) {
     const root = new URL(base.replace(/\/$/, "") + "/");
     const urls = new Set();
@@ -85,16 +97,8 @@
       } catch {}
     }
     const code = barcode(p.barcode);
-    const localExtension = /^\d{8,14}$/.test(code)
-      ? globalThis.GemProductPhotos?.get(code)
-      : null;
-    if (localExtension)
-      urls.add(
-        new URL(
-          `./assets/products/${code}.${localExtension}`,
-          globalThis.location?.href || "https://gemegypt.com/",
-        ).href,
-      );
+    const local = localPhotoUrl(p);
+    if (local) urls.add(local);
     if (code)
       urls.add(
         new URL("images/" + encodeURIComponent(code) + ".jpg", root).href,
@@ -221,6 +225,7 @@
     if (
       !eager &&
       !p.image &&
+      !localPhotoUrl(p) &&
       typeof photoMisses !== "undefined" &&
       Date.now() < photoMisses.until &&
       photoMisses.codes.has(p.barcode)
@@ -297,6 +302,7 @@
     products,
     options,
     imageCandidates,
+    localPhotoUrl,
     shopLink,
     request,
     metadata,

@@ -75,48 +75,27 @@ function collection(host, select, url) {
     if (cache.has(brand)) return C.render(host, cache.get(brand));
     C.status(host, "Loading products…", null, true);
     try {
-      const response = await C.request(url, { params, signal: task.signal });
-      if (active !== task) return;
-      let list = C.products(response.data);
+      let list;
       if (host.id === "latest-products-list") {
-        const valid = [];
-        const visited = new Set();
-        async function imageFor(p) {
-          for (const url of C.imageCandidates(p, API_BASE_URL)) {
-            const found = await new Promise((resolve) => {
-              const img = new Image();
-              img.referrerPolicy = "no-referrer";
-              const timer = setTimeout(() => resolve(false), 2500);
-              img.onload = () => { clearTimeout(timer); resolve(true); };
-              img.onerror = () => { clearTimeout(timer); resolve(false); };
-              img.src = url;
-            });
-            if (found) return { ...p, image: url };
-          }
-          return null;
-        }
-        async function inspect(rows) {
-          for (let i = 0; i < rows.length; i += 8) {
-            if (active !== task || valid.length >= 5 || visited.size >= 65) break;
-            const batch = rows.slice(i, i + Math.min(8, 65 - visited.size))
-              .filter((p) => !visited.has(p.id) && visited.add(p.id));
-            const photographed = await Promise.all(batch.map(imageFor));
-            if (active !== task) return;
-            valid.push(...photographed.filter(Boolean).slice(0, 5 - valid.length));
-          }
-        }
-        await inspect(list);
-        for (let page = 1; valid.length < 5 && page <= 3 && visited.size < 65; page++) {
-          const params = new URLSearchParams({ sort: "date_new_old", page: String(page), per_page: "25" });
-          if (brand !== "all") params.set("brand", brand);
-          let more;
-          try { more = await C.request("/shop", { params, signal: task.signal }); }
-          catch { break; }
+        list = [];
+        // The deployed barcode index is the source of truth for pictured products.
+        // Avoid dozens of missing-image requests before the cards can render.
+        for (let page = 1; page <= 3 && list.length < 5; page++) {
+          const query = new URLSearchParams({ sort: "date_new_old", page: String(page), per_page: "50" });
+          if (brand !== "all") query.set("brand", brand);
+          const response = await C.request("/shop", { params: query, signal: task.signal });
           if (active !== task) return;
-          await inspect(C.products(more.data));
-          if (Number(more.pagination?.total_pages) <= page) break;
+          for (const product of C.products(response.data)) {
+            const photo = C.localPhotoUrl(product);
+            if (photo) list.push({ ...product, image: photo });
+            if (list.length === 5) break;
+          }
+          if (Number(response.pagination?.total_pages) <= page) break;
         }
-        list = valid;
+      } else {
+        const response = await C.request(url, { params, signal: task.signal });
+        if (active !== task) return;
+        list = C.products(response.data);
       }
       if (active !== task) return;
       if (heading && !list.length) throw new Error("No rankings");

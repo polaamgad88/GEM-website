@@ -85,6 +85,16 @@
       } catch {}
     }
     const code = barcode(p.barcode);
+    const localExtension = /^\d{8,14}$/.test(code)
+      ? globalThis.GemProductPhotos?.get(code)
+      : null;
+    if (localExtension)
+      urls.add(
+        new URL(
+          `./assets/products/${code}.${localExtension}`,
+          globalThis.location?.href || "https://gemegypt.com/",
+        ).href,
+      );
     if (code)
       urls.add(
         new URL("images/" + encodeURIComponent(code) + ".jpg", root).href,

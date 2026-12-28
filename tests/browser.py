@@ -146,6 +146,8 @@ with sync_playwright() as p:
             expect(L("header .logo")).to_be_visible()
             assert L("footer select option").count() > 100
             if f.stem == "index":
+                assert tab.title() == "GEM Egypt"
+                expect(L('link[rel="icon"]')).to_have_attribute("href", "./assets/gem-favicon.png")
                 expect(L("#latest-products-list a")).to_have_count(2)
                 L("#topBrand").select_option("Hair Burst")
                 expect(L("#top a")).to_have_count(2)
@@ -158,6 +160,7 @@ with sync_playwright() as p:
                 )
                 L(".hero-next").click()
                 expect(L(".hero-slide.is-active")).to_have_attribute("href", "shop.html?brand=Karseell")
+                expect(L(".hero-slides")).to_have_attribute("style", "transform: translate3d(-100%, 0px, 0px);")
                 L(".hero-dots button").last.click()
                 expect(L(".hero-slide.is-active")).to_have_attribute("href", "shop.html?brand=Cristal%20Ravita")
                 expect(L("#topCampaign")).to_have_attribute("href", "./shop.html?brand=Zero+Frizz")
@@ -178,8 +181,13 @@ with sync_playwright() as p:
                     tab.wait_for_timeout(250)
                     after = tab.evaluate('getComputedStyle(document.querySelector(".partners")).transform')
                     assert before != after
+                    L(".hero-next").hover()
                     tab.wait_for_timeout(5100)
                     expect(L(".hero-slide.is-active")).to_have_attribute("href", "shop.html?brand=Schick")
+                    L(".hero-pause").click()
+                    expect(L(".hero-pause")).to_have_attribute("aria-pressed", "true")
+                    L(".hero-pause").click()
+                    expect(L(".hero-pause")).to_have_attribute("aria-pressed", "false")
                 assert L(".partners a").count() >= 2 * 20
                 expect(L(".about-feature img").first).to_be_visible()
                 if width < 1021:

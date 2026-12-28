@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 from pathlib import Path
 import threading
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -51,6 +52,8 @@ def mock(route):
     calls.append((path, q))
     result = {"data": []}
     if path.startswith("images/"):
+        if path == "images/634158855474.jpg":
+            return route.fulfill(path="assets/intuition.jpeg", content_type="image/jpeg")
         return route.fulfill(status=500, body="missing")
     if path == "shop":
         rows = [one, two]
@@ -144,11 +147,27 @@ with sync_playwright() as p:
                 expect(L("#dashboardView")).to_be_hidden()
                 continue
             expect(L("header .logo")).to_be_visible()
+            expect(L(".header-contact")).to_be_visible()
+            expect(L("#headerSocial a")).to_have_count(3)
             assert L("footer select option").count() > 100
             if f.stem == "index":
                 assert tab.title() == "GEM Egypt"
                 expect(L('link[rel="icon"]')).to_have_attribute("href", "./assets/gem-favicon.png")
-                expect(L("#latest-products-list a")).to_have_count(2)
+                expect(L("#latest-products-list a")).to_have_count(1)
+                expect(L("#reelTrack .reel-card")).to_have_count(30)
+                L(".about-feature").scroll_into_view_if_needed()
+                expect(L(".about-feature")).to_have_class("about-feature reveal-on-scroll is-visible")
+                L("#reelNext").click()
+                tab.wait_for_timeout(400)
+                assert tab.evaluate('document.querySelector("#reelTrack").scrollLeft') > 0
+                L("#reelTrack .reel-play").first.click()
+                expect(L("#reelTrack iframe")).to_have_count(1)
+                expect(L("#reelTrack iframe")).to_have_attribute("src", re.compile(r"^https://www\.instagram\.com/(p|reel)/[^/]+/embed/$"))
+                if os.getenv("CAPTURE") and width == 1440:
+                    L(".about-feature").screenshot(path=os.environ["CAPTURE"] + "beauty.png")
+                    L("#reels").screenshot(path=os.environ["CAPTURE"] + "reels.png")
+                    L("#latest-products-list").screenshot(path=os.environ["CAPTURE"] + "latest.png")
+                expect(L("#latest-products-list img").first).to_have_attribute("src", "https://order-app.gemegypt.net/api/images/634158855474.jpg")
                 L("#topBrand").select_option("Hair Burst")
                 expect(L("#top a")).to_have_count(2)
                 expect(L(".top-products h2")).to_have_text(
@@ -195,6 +214,13 @@ with sync_playwright() as p:
                 L("#categoryMenu summary").click()
                 expect(L("#mega a").first).to_be_visible()
                 tab.keyboard.press("Escape")
+                L("#brandMenu summary").click()
+                L("#brandSearch").fill("Karseell")
+                expect(L("#featuredBrands a:visible")).to_have_count(1)
+                tab.keyboard.press("Escape")
+                L("#browseBrands").click()
+                expect(L("#brandSearch")).to_be_visible()
+                tab.keyboard.press("Escape")
             if f.stem == "events":
                 L("#eventsGrid a").first.click()
                 expect(L("#gallery img").first).to_be_visible()
@@ -204,11 +230,16 @@ with sync_playwright() as p:
             if f.stem == "product":
                 expect(L("#productTitle")).to_have_text(one["product_name"])
                 expect(L("#mainProductImg")).to_have_attribute(
-                    "src", "./assets/product-placeholder.svg"
+                    "src", "https://order-app.gemegypt.net/api/images/634158855474.jpg"
                 )
                 expect(L("#productDescription")).to_contain_text("not available")
                 expect(L("#related a")).to_have_count(1)
             if f.stem == "shop":
+                assert L("#priceRange").count() == 0
+                expect(L(".gem-filter-option:visible").first).to_be_visible()
+                assert L(".gem-filter-group").first.locator(".gem-filter-option:visible").count() == 7
+                L(".filter-more").first.click()
+                assert L(".gem-filter-group").first.locator(".gem-filter-option:visible").count() > 7
                 expect(L("#productsContainer a")).to_have_count(2)
                 assert not L(".gem-card-name strong").count()
                 L("#viewMoreProductsBtn").click()
@@ -217,7 +248,7 @@ with sync_playwright() as p:
                 expect(L("#productsContainer a")).to_have_count(3)
                 L("#view").select_option("1")
                 expect(L("#productsContainer")).to_have_attribute("data-view", "1")
-                L(".gem-filter-group summary").first.click()
+                expect(L(".gem-filter-group").first).to_have_attribute("open", "")
                 L(".gem-filter-search").first.fill("hair burst")
                 L('input[value="Hair Burst"]').check()
                 assert "brand=Hair+Burst" in tab.url and "type=Vitamins" in tab.url
@@ -230,6 +261,8 @@ with sync_playwright() as p:
                 L(".search-input").fill("hair")
                 L(".gem-suggestions button").first.click()
                 assert "brand=Hair+Burst" in tab.url
+            if f.stem == "contact-us":
+                expect(L("#social a")).to_have_count(3)
         if width == 1440:
             for suffix in ("", "?id=-1", "?id=999"):
                 go("product.html" + suffix)

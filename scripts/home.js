@@ -77,10 +77,53 @@ function collection(host, select, url) {
     try {
       const response = await C.request(url, { params, signal: task.signal });
       if (active !== task) return;
-      const list = C.products(response.data);
+      let list = C.products(response.data);
+      if (host.id === "latest-products-list") {
+        const valid = [];
+        const visited = new Set();
+        async function imageFor(p) {
+          for (const url of C.imageCandidates(p, API_BASE_URL)) {
+            const found = await new Promise((resolve) => {
+              const img = new Image();
+              img.referrerPolicy = "no-referrer";
+              const timer = setTimeout(() => resolve(false), 2500);
+              img.onload = () => { clearTimeout(timer); resolve(true); };
+              img.onerror = () => { clearTimeout(timer); resolve(false); };
+              img.src = url;
+            });
+            if (found) return { ...p, image: url };
+          }
+          return null;
+        }
+        async function inspect(rows) {
+          for (let i = 0; i < rows.length; i += 8) {
+            if (active !== task || valid.length >= 5 || visited.size >= 65) break;
+            const batch = rows.slice(i, i + Math.min(8, 65 - visited.size))
+              .filter((p) => !visited.has(p.id) && visited.add(p.id));
+            const photographed = await Promise.all(batch.map(imageFor));
+            if (active !== task) return;
+            valid.push(...photographed.filter(Boolean).slice(0, 5 - valid.length));
+          }
+        }
+        await inspect(list);
+        for (let page = 1; valid.length < 5 && page <= 3 && visited.size < 65; page++) {
+          const params = new URLSearchParams({ sort: "date_new_old", page: String(page), per_page: "25" });
+          if (brand !== "all") params.set("brand", brand);
+          let more;
+          try { more = await C.request("/shop", { params, signal: task.signal }); }
+          catch { break; }
+          if (active !== task) return;
+          await inspect(C.products(more.data));
+          if (Number(more.pagination?.total_pages) <= page) break;
+        }
+        list = valid;
+      }
+      if (active !== task) return;
       if (heading && !list.length) throw new Error("No rankings");
       cache.set(brand, list);
-      C.render(host, list);
+      if (host.id === "latest-products-list" && !list.length)
+        C.status(host, "No photographed products are available yet for this selection.");
+      else C.render(host, list);
     } catch {
       if (active !== task) return;
       if (heading) {
@@ -142,3 +185,4 @@ topSection.addEventListener("focusout", () => { if (!topSection.contains(documen
 document.addEventListener("visibilitychange", () => document.hidden ? clearInterval(topTimer) : startTopRotation());
 reduceMotion.addEventListener("change", startTopRotation);
 startTopRotation();
+$("#browseBrands").onclick = openBrands;

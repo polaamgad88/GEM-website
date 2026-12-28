@@ -87,7 +87,7 @@ async function content() {
         $("#email").textContent = data.email;
         $("#email").href = "mailto:" + encodeURIComponent(data.email).replace("%40", "@");
       }
-      social($("#social"), data);
+      social($("#social"), { ...socials, ...Object.fromEntries(Object.entries(data).filter(([, value]) => clean(value))) });
     }
   } catch {
     /* Keep the reviewed static content when the content service is unavailable. */

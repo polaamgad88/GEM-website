@@ -39,6 +39,15 @@ test("default uses the audited JPG convention without speculative retries", () =
     ["jpg"].map((x) => `${BASE}/images/001234567890.${x}`),
   );
 });
+test("matched Drive photo uses the website asset before the order API fallback", () => {
+  require("../scripts/product-photo-index.js");
+  const urls = C.imageCandidates({ barcode: "023601870308" }, BASE);
+  assert.deepEqual(urls, [
+    "https://gemegypt.com/assets/products/023601870308.jpg",
+    `${BASE}/images/023601870308.jpg`,
+  ]);
+  assert.equal(C.imageCandidates({ barcode: "missing" }, BASE)[0], `${BASE}/images/missing.jpg`);
+});
 test("missing barcode does not request undefined.jpg", () => {
   assert.deepEqual(C.imageCandidates(C.normalizeProduct({ ...raw, bar_code: null }), BASE), []);
 });

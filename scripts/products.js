@@ -5,6 +5,7 @@
   const $ = (selector) => document.querySelector(selector);
   const SORT = { az: "alpha_asc", za: "alpha_desc", new: "date_new_old", old: "date_old_new" };
   const state = { q: "", brands: [], types: [], sort: "alpha_asc", page: 0, totalPages: 1, pageSize: 20, pending: [] };
+  let pages = [], currentPage = 0;
   let container,
     more,
     active,
@@ -70,11 +71,30 @@
     const sort = $(".sort-dropdown");
     if (sort) sort.value = Object.keys(SORT).find((k) => SORT[k] === state.sort) || "az";
   }
+  function showPage(index) {
+    currentPage = index;
+    C.render(container, pages[index] || []);
+    $("#result").textContent = (pages[index]?.length || 0) + " products · Page " + (index + 1);
+    setMore(state.pending.length > 0 || state.page < state.totalPages);
+  }
   function setMore(visible) {
     if (!more) return;
-    more.hidden = !visible;
-    more.disabled = loading;
-    more.setAttribute("aria-disabled", String(loading));
+    more.hidden = false;
+    more.disabled = loading || (!visible && currentPage >= pages.length - 1);
+    more.textContent = "Next →";
+    const prev = $("#previousProductsPage");
+    if (prev) prev.disabled = loading || currentPage === 0;
+    const numbers = $("#productPageNumbers");
+    if (numbers) {
+      numbers.replaceChildren();
+      for (let i = Math.max(0,currentPage-2); i < Math.min(pages.length,currentPage+3); i++) {
+        const button=C.node("button","gem-retry",String(i+1));button.type="button";
+        button.disabled=loading;button.setAttribute("aria-label","Page "+(i+1));
+        if(i===currentPage)button.setAttribute("aria-current","page");
+        button.onclick=()=>{showPage(i);container.scrollIntoView({block:"start"});};
+        numbers.append(button);
+      }
+    }
   }
   async function load(append = false) {
     if (!container || (append && (loading || state.page >= state.totalPages && !state.pending.length))) return;
@@ -87,6 +107,7 @@
     const page = append ? state.page + 1 : 1;
     if (!append) {
       $("#result").textContent = "Loading products…";
+      pages = []; currentPage = 0;
       seen = new Set();
       state.page = 0;
       state.pending = [];
@@ -118,8 +139,8 @@
         state.pending.push(...C.products(data.data));
       }
       if (append && list.length) container.querySelector(".gem-catalog-status")?.remove();
-      C.render(container, list, { append });
-      $("#result").textContent = seen.size + " products shown";
+      if (list.length || !pages.length) pages.push(list);
+      showPage(pages.length - 1);
     } catch (error) {
       if (active !== controller) return;
       if (append) {
@@ -143,6 +164,10 @@
         setMore(state.pending.length > 0 || state.page < state.totalPages);
       }
     }
+  }
+  async function awaitNextPage() {
+    await load(true);
+    container.scrollIntoView({block:"start"});
   }
   function filterGroup(label, name, values) {
     const group = C.node("details", "gem-filter-group");
@@ -351,6 +376,14 @@
   document.addEventListener("DOMContentLoaded", () => {
     container = $("#productsContainer");
     more = $("#viewMoreProductsBtn");
+    if (more) {
+      const nav=C.node("nav","catalog-pagination");nav.setAttribute("aria-label","Catalog pages");
+      const prev=C.node("button","gem-retry","← Previous");prev.id="previousProductsPage";prev.type="button";
+      prev.onclick=()=>{if(currentPage>0){showPage(currentPage-1);container.scrollIntoView({block:"start"});}};
+      const numbers=C.node("span");numbers.id="productPageNumbers";
+      more.before(nav);nav.append(prev,numbers,more);
+      nav.style.cssText="display:flex;justify-content:center;align-items:center;gap:12px;flex-wrap:wrap;margin:32px 0";
+    }
     initSearch();
     if (!container) return;
     const sizeLabel = C.node("label", "", "Products per page ");
@@ -371,7 +404,8 @@
     $("#view").onchange = (e) => (container.dataset.view = e.target.value);
     more?.addEventListener("click", (e) => {
       e.preventDefault();
-      load(true);
+      if (currentPage < pages.length - 1) showPage(currentPage + 1);
+      else awaitNextPage();
     });
     const reset = C.node("button", "gem-retry gem-reset", "Clear filters");
     reset.type = "button";

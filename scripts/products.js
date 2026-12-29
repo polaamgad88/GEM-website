@@ -130,7 +130,10 @@
         const p = parameters();
         p.set("sort", state.sort);
         p.set("page", String(state.page + 1));
-        p.set("per_page", "100");
+        // Keep the first catalog response small. The old 100-row request made
+        // the catalog wait on a large payload even though only 20 cards are
+        // visible; fetch another page only when photo filtering needs it.
+        p.set("per_page", "25");
         const data = await C.request("/shop", {params:p, signal:controller.signal});
         if (active !== controller) return;
         const total = Number(data.pagination?.total_pages);
@@ -225,18 +228,8 @@
     };
     if (!host.childElementCount) display([], []);
     else syncControls();
-    try {
-      const [brands, types] = await Promise.all(
-        ["brand", "type"].map((k) => C.metadata(k).catch(() => [])),
-      );
-      if (
-        !host.contains(document.activeElement) &&
-        [...brands, ...types].some((t) => ![...snapshot.brand, ...snapshot.type].includes(t))
-      )
-        display(brands, types);
-    } catch (_) {
-      C.status(host, "Filters are temporarily unavailable.", filters);
-    }
+    // The page already ships the complete filter snapshot. Avoid two extra
+    // metadata requests before the catalog can render.
   }
   function changeFilter(event) {
     const el = event.target;

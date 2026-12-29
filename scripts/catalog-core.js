@@ -137,6 +137,13 @@
     if (!/^\/[a-zA-Z0-9_/-]+$/.test(path)) throw new Error("Invalid API route");
     const url = new URL(API_BASE_URL.replace(/\/$/, "") + path);
     if (params) url.search = params.toString();
+    const cacheKey = 'gem-public-v9:' + url.href;
+    if (!body && !path.startsWith('/content/')) {
+      try {
+        const cached = JSON.parse(sessionStorage.getItem(cacheKey));
+        if (cached && Date.now() - cached.at < 300000) return cached.data;
+      } catch {}
+    }
     const controller = new AbortController();
     const cancel = () => controller.abort();
     if (signal?.aborted) cancel();
@@ -169,7 +176,11 @@
           throw Error("Submission rejected");
         return result;
       }
-      return await response.json();
+      const data = await response.json();
+      if (!path.startsWith('/content/')) {
+        try { sessionStorage.setItem(cacheKey, JSON.stringify({at: Date.now(), data})); } catch {}
+      }
+      return data;
     } finally {
       clearTimeout(timeout);
       signal?.removeEventListener("abort", cancel);

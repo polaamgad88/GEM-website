@@ -39,3 +39,19 @@ The scanner resumes existing checkpoints. Use a new directory for a fresh audit.
 4. For a merge commit, use `git revert -m 1 MERGE_SHA` on a rollback branch, review and merge. For a squash, revert the single commit. Redeploy the previous complete site on any separate host, invalidate stale HTML and scripts, and repeat the smoke checks. No database migration is involved.
 
 See [architecture](docs/architecture.md), [review notes](docs/validation.md) and [changes](CHANGELOG.md).
+
+## Temporarily hide products without photos
+
+The storefront currently sets `HIDE_PRODUCTS_WITHOUT_IMAGES = true` in
+`scripts/catalog-core.js`. Lists exclude products without a local barcode photo
+or supplied image URL. Cards whose image candidates all fail are removed.
+Direct product pages also hide unavailable photos. No database products are deleted.
+
+To show these products again:
+1. Set `HIDE_PRODUCTS_WITHOUT_IMAGES = false` in `scripts/catalog-core.js`.
+2. Change the catalog-core.js version query in all HTML pages to a new value.
+3. Commit to GitHub and upload that script and the changed HTML pages to cPanel.
+4. Reload the site; products without photos will use the existing placeholder.
+
+API totals/pagination can still include hidden products; some pages may contain
+fewer cards. This temporary rule does not change the order app or its API.

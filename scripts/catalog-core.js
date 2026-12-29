@@ -1,6 +1,8 @@
 /* Shared catalog utilities. Public API configuration is loaded by catalog-config.js. */
 (function (root) {
   "use strict";
+  const HIDE_PRODUCTS_WITHOUT_IMAGES = true;
+  function visibleProduct(p) { return !HIDE_PRODUCTS_WITHOUT_IMAGES || Boolean(localPhotoUrl(p) || p.image); }
   const clean = (value) =>
     typeof value === "string" &&
     !/^(?:nan|none|null|undefined|n\/a)$/i.test(value.trim())
@@ -54,7 +56,7 @@
     const seen = new Set();
     return rows
       .map(normalizeProduct)
-      .filter((p) => p && !seen.has(p.id) && seen.add(p.id));
+      .filter((p) => p && visibleProduct(p) && !seen.has(p.id) && seen.add(p.id));
   }
   function options(rows) {
     if (!Array.isArray(rows)) throw new Error("Invalid filter response");
@@ -222,6 +224,12 @@
     img.onerror = () => {
       if (index < urls.length) img.src = urls[index++];
       else {
+        if (HIDE_PRODUCTS_WITHOUT_IMAGES) {
+          img.hidden = true;
+          img.closest('.gem-product-card')?.remove();
+          img.dispatchEvent(new Event('gem-image-unavailable'));
+          return;
+        }
         img.loading = "eager";
         img.onerror = () => {
           img.onerror = null;
@@ -261,6 +269,10 @@
     link.href = `./product.html?id=${encodeURIComponent(p.id)}`;
     const media = node("div", "gem-card-media");
     const image = node("img", "gem-card-image");
+    if (HIDE_PRODUCTS_WITHOUT_IMAGES) {
+      item.style.visibility = 'hidden';
+      image.onload = () => { item.style.visibility = ''; };
+    }
     setImage(image, p);
     media.append(image);
     const info = node("div", "gem-card-info");
@@ -288,6 +300,7 @@
     container.setAttribute("aria-busy", String(loading));
   }
   function render(container, list, { append = false, top = false } = {}) {
+    list = list.filter(visibleProduct);
     if (!append) container.replaceChildren();
     if (!list.length && !append)
       return status(
@@ -301,6 +314,7 @@
     container.setAttribute("aria-busy", "false");
   }
   const api = {
+    visibleProduct,
     groupOf,
     label,
     grouped,

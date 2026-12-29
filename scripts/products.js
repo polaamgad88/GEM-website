@@ -4,7 +4,7 @@
   const C = GemCatalog;
   const $ = (selector) => document.querySelector(selector);
   const SORT = { az: "alpha_asc", za: "alpha_desc", new: "date_new_old", old: "date_old_new" };
-  const state = { q: "", brands: [], types: [], sort: "alpha_asc", page: 1, totalPages: 1 };
+  const state = { q: "", brands: [], types: [], sort: "alpha_asc", page: 0, totalPages: 1, pageSize: 20, pending: [] };
   let container,
     more,
     active,
@@ -12,6 +12,7 @@
     loading = false;
   function readUrl() {
     const p = new URLSearchParams(location.search);
+    state.pageSize = [20,50,100].includes(Number(p.get("per_page"))) ? Number(p.get("per_page")) : 20;
     state.q = C.clean(p.get("q")).slice(0, 200);
     state.brands = C.options(
       p
@@ -42,6 +43,7 @@
     state.brands.forEach((v) => p.append("brand", v));
     state.types.forEach((v) => p.append("type", v));
     if (state.sort !== "alpha_asc") p.set("sort", state.sort);
+    p.set("per_page", String(state.pageSize));
     return p;
   }
   function syncUrl() {
@@ -64,6 +66,7 @@
               values.some((v) => C.key(v) === C.key(x)),
             )),
         );
+    if ($("#pageSize")) $("#pageSize").value = String(state.pageSize);
     const sort = $(".sort-dropdown");
     if (sort) sort.value = Object.keys(SORT).find((k) => SORT[k] === state.sort) || "az";
   }
@@ -74,7 +77,7 @@
     more.setAttribute("aria-disabled", String(loading));
   }
   async function load(append = false) {
-    if (!container || (append && (loading || state.page >= state.totalPages))) return;
+    if (!container || (append && (loading || state.page >= state.totalPages && !state.pending.length))) return;
     document.querySelector(".gem-append-error")?.remove();
     chips();
     active?.abort();
@@ -85,7 +88,8 @@
     if (!append) {
       $("#result").textContent = "Loading products…";
       seen = new Set();
-      state.page = 1;
+      state.page = 0;
+      state.pending = [];
       state.totalPages = 1;
       setMore(false);
       C.status(container, "Loading products…", null, true);
@@ -95,17 +99,24 @@
       setMore(true);
     }
     try {
-      const p = parameters();
-      p.set("sort", state.sort);
-      p.set("page", String(page));
-      p.set("per_page", "25");
-      const data = await C.request("/shop", { params: p, signal: controller.signal });
-      if (active !== controller) return;
-      const list = C.products(data.data).filter((item) => !seen.has(item.id));
-      list.forEach((item) => seen.add(item.id));
-      const total = Number(data.pagination?.total_pages);
-      state.totalPages = Number.isFinite(total) && total >= 1 ? Math.floor(total) : 1;
-      state.page = page;
+      const list = [];
+      while (list.length < state.pageSize) {
+        while (state.pending.length && list.length < state.pageSize) {
+          const item = state.pending.shift();
+          if (!seen.has(item.id)) { seen.add(item.id); list.push(item); }
+        }
+        if (list.length >= state.pageSize || state.page >= state.totalPages) break;
+        const p = parameters();
+        p.set("sort", state.sort);
+        p.set("page", String(state.page + 1));
+        p.set("per_page", "100");
+        const data = await C.request("/shop", {params:p, signal:controller.signal});
+        if (active !== controller) return;
+        const total = Number(data.pagination?.total_pages);
+        state.totalPages = Number.isFinite(total) && total >= 1 ? Math.floor(total) : 1;
+        state.page++;
+        state.pending.push(...C.products(data.data));
+      }
       if (append && list.length) container.querySelector(".gem-catalog-status")?.remove();
       C.render(container, list, { append });
       $("#result").textContent = seen.size + " products shown";
@@ -129,7 +140,7 @@
       if (active === controller) {
         loading = false;
         container.setAttribute("aria-busy", "false");
-        setMore(state.page < state.totalPages);
+        setMore(state.pending.length > 0 || state.page < state.totalPages);
       }
     }
   }
@@ -342,6 +353,11 @@
     more = $("#viewMoreProductsBtn");
     initSearch();
     if (!container) return;
+    const sizeLabel = C.node("label", "", "Products per page ");
+    const size = C.node("select"); size.id="pageSize";
+    [20,50,100].forEach(n => {const option=C.node("option","",String(n));option.value=String(n);size.append(option);});
+    sizeLabel.append(size); $(".sort-dropdown").parentElement.before(sizeLabel);
+    size.onchange=()=>{state.pageSize=Number(size.value);syncUrl();load();};
     readUrl();
     syncControls();
     setMore(false);

@@ -68,7 +68,7 @@ test("valid explicit image is preferred and dangerous URL schemes rejected", () 
 });
 test("invalid response rejected and duplicate IDs deduplicated", () => {
   assert.throws(() => C.products({}), /Invalid catalog/);
-  assert.equal(C.products([raw, raw, null]).length, 1);
+  assert.equal(C.products([{...raw,image_url:"https://example.test/photo.jpg"}, {...raw,image_url:"https://example.test/photo.jpg"}, null]).length, 1);
 });
 test("options remove blanks, normalize whitespace, deduplicate and sort", () => {
   assert.deepEqual(
@@ -131,15 +131,15 @@ test("only explicit trusted alternates are loaded", () => {
   ])
     assert.deepEqual(C.imageCandidates({ image: url }, BASE), []);
 });
-test("fallback stops after local asset failure", () => {
-  const img = { classList: { add() {}, remove() {} } };
+test("missing photos are hidden without a placeholder", () => {
+  let removed=false, notified=false;
+  const img = { classList: { add() {}, remove() {} }, closest:()=>({remove(){removed=true;}}), dispatchEvent(){notified=true;} };
   C.setImage(img, C.normalizeProduct(raw));
-  assert.match(img.src, /001234567890.jpg$/);
   img.onerror();
-  assert.match(img.src, /placeholder.svg$/);
-  img.onerror();
-  assert.equal(img.onerror, null);
-  assert.equal(img.hidden, true);
+  assert.equal(img.hidden,true);
+  assert.equal(removed,true);
+  assert.equal(notified,true);
+  assert.equal(C.products([raw]).length,0);
 });
 test("metadata calls coalesce, discard failed promises and accept empty arrays", async (t) => {
   global.API_KEY = "fixture";

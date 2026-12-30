@@ -44,6 +44,40 @@
     return tile;
   }
 
+  function enableDrag(element, move, release = () => {}) {
+    let drag, cancelClick = false;
+    element.addEventListener("pointerdown", event => {
+      if (!event.isPrimary || event.button !== 0) return;
+      cancelClick = false;
+      drag = { id: event.pointerId, start: event.clientX, last: event.clientX };
+    });
+    element.addEventListener("pointermove", event => {
+      if (event.pointerId !== drag?.id) return;
+      if (!cancelClick && Math.abs(event.clientX - drag.start) < 7) return;
+      if (!cancelClick) element.setPointerCapture(event.pointerId);
+      cancelClick = true;
+      element.classList.add("is-dragging");
+      move(event.clientX - drag.last);
+      drag.last = event.clientX;
+    });
+    function finish(event) {
+      if (event.pointerId !== drag?.id) return;
+      drag = null;
+      element.classList.remove("is-dragging");
+      if (cancelClick) release();
+    }
+    element.addEventListener("pointerup", finish);
+    element.addEventListener("pointercancel", finish);
+    element.addEventListener("lostpointercapture", finish);
+    element.addEventListener("click", event => {
+      if (cancelClick && event.detail) {
+        event.preventDefault();
+        event.stopPropagation();
+        cancelClick = false;
+      }
+    }, true);
+  }
+
   if (track) {
     const previous = select("showroomPrev");
     const next = select("showroomNext");
@@ -53,7 +87,14 @@
       previous.disabled = track.scrollLeft < 2;
       next.disabled = track.scrollLeft >= end - 2;
       if (track.querySelector(".showroom-product"))
-        progress.textContent = end > 2 ? "Swipe or use the arrows" : "";
+        progress.textContent = end > 2 ? "Drag to browse" : "";
+      const center = track.getBoundingClientRect().left + track.clientWidth / 2;
+      for (const tile of track.querySelectorAll(".showroom-product")) {
+        const bounds = tile.getBoundingClientRect();
+        const offset = Math.max(-2, Math.min(2, (bounds.left + bounds.width / 2 - center) / bounds.width));
+        tile.style.setProperty("--turn", `${offset * -16}deg`);
+        tile.style.setProperty("--recede", `${Math.abs(offset) * -38}px`);
+      }
     }
     function move(direction) {
       const tile = track.querySelector(".showroom-product");
@@ -65,6 +106,7 @@
     }
     previous.onclick = () => move(-1);
     next.onclick = () => move(1);
+    enableDrag(track, distance => { track.scrollLeft -= distance; }, () => updateControls());
     track.addEventListener("scroll", updateControls, { passive: true });
     window.addEventListener("resize", updateControls);
     new MutationObserver(updateControls).observe(track, { childList: true });
@@ -72,11 +114,13 @@
     async function fill() {
       C.status(track, "Loading the shelf…", null, true);
       try {
-        const entries = await catalog().take(12, 6);
-        // Shuffle the small sample without changing the full showroom order.
-        for (let i = entries.length - 1; i > 0; i--) {
-          const j = Math.floor(Math.random() * (i + 1));
-          [entries[i], entries[j]] = [entries[j], entries[i]];
+        const brands = ["Karseell", "Carroten", "Schick", "Disaar", "Kiss", "Cristal Ravita"];
+        const selections = await Promise.allSettled(brands.map(name => catalog(name).take(2, 2)));
+        const groups = selections.map(result => result.status === "fulfilled" ? result.value : []);
+        const entries = [...groups.flatMap(group => group.slice(0, 1)), ...groups.flatMap(group => group.slice(1))];
+        if (entries.length < 5) {
+          const ids = new Set(entries.map(product => product.id));
+          entries.push(...(await catalog().take(10, 4)).filter(product => !ids.has(product.id)));
         }
         if (!entries.length) return C.status(track, "No photographed products are available.", fill);
         track.replaceChildren(...entries.map(productTile));
@@ -100,6 +144,17 @@
     const previous = select("showroomPagePrev");
     const next = select("showroomPageNext");
     const label = select("showroomPageNumbers");
+    let rotation = -12;
+    function turn(degrees) {
+      rotation = Math.max(-29, Math.min(29, rotation + degrees));
+      gallery.style.setProperty("--room-turn", `${rotation}deg`);
+    }
+    enableDrag(gallery, distance => turn(distance / 6));
+    gallery.addEventListener("keydown", event => {
+      if (event.target !== gallery || !["ArrowLeft", "ArrowRight"].includes(event.key)) return;
+      event.preventDefault();
+      turn(event.key === "ArrowLeft" ? -6 : 6);
+    });
     brand.append(...C.options(inventory.brands).map(name => new Option(name, name)));
     category.append(...Object.keys(inventory.groups).map(name => new Option(name, name)));
     let source, pages, current;
@@ -112,12 +167,19 @@
       current = index;
       gallery.replaceChildren();
       const entries = pages[index];
+      const room = C.node("div", "showroom-room");
+      room.append(C.node("div", "showroom-wall showroom-wall-left"),
+        C.node("div", "showroom-wall showroom-wall-right"),
+        C.node("div", "showroom-floor"));
+      const cabinet = C.node("div", "showroom-cabinet");
+      room.append(cabinet);
       for (let start = 0; start < entries.length; start += 4) {
         const tier = C.node("div", "showroom-tier");
         tier.setAttribute("role", "list");
         tier.append(...entries.slice(start, start + 4).map(productTile));
-        gallery.append(tier);
+        cabinet.append(tier);
       }
+      gallery.append(room);
       gallery.setAttribute("aria-busy", "false");
       controls();
     }
@@ -125,7 +187,7 @@
       const request = source;
       controls(true);
       try {
-        const entries = await request.take(20);
+        const entries = await request.take(12);
         if (request !== source) return;
         if (entries.length) {
           pages.push(entries);

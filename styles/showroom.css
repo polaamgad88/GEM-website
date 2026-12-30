@@ -77,3 +77,109 @@
 @media (prefers-reduced-motion: reduce) {
   .showroom-product .gem-card-image { transition: none; }
 }
+
+/* Display lighting and the three planes of the room. */
+.showroom-home .showroom-shelf, .showroom-page .showroom-gallery {
+  background: radial-gradient(ellipse at 50% 0%, #526c84 0%, #23394f 42%, #101b2a 85%);
+  border: 1px solid #263d53;
+  color: #f7f2e9;
+}
+.showroom-home .showroom-shelf { border-radius: 22px; }
+#showroomShelfProducts {
+  padding: 36px 7% 22px;
+  scroll-padding-inline: 7%;
+  perspective: 780px;
+  touch-action: pan-y;
+  cursor: grab;
+}
+#showroomShelfProducts.is-dragging { scroll-snap-type: none; cursor: grabbing; }
+.showroom-product .gem-card-link { cursor: pointer; }
+.is-dragging .gem-card-link { cursor: grabbing; }
+#showroomShelfProducts .showroom-product { min-width: 0; }
+#showroomShelfProducts .gem-card-link {
+  transform: translateZ(var(--recede, 0px)) rotateY(var(--turn, 0deg));
+  transform-origin: center 65%;
+}
+.showroom-page .showroom-gallery {
+  display: block;
+  perspective: 1000px;
+  overflow: hidden;
+  border-radius: 20px;
+  padding: 28px 13% 74px;
+  touch-action: pan-y;
+  cursor: grab;
+}
+.showroom-room {
+  position: relative;
+  transform-style: preserve-3d;
+  transform: rotateY(var(--room-turn, -12deg));
+  transition: transform .24s ease-out;
+}
+.showroom-gallery.is-dragging .showroom-room { transition: none; cursor: grabbing; }
+.showroom-wall {
+  position: absolute;
+  inset-block: 0;
+  width: 25%;
+  pointer-events: none;
+  background: repeating-linear-gradient(90deg, #162b40 0 2px, #293f56 3px 24px);
+}
+.showroom-wall-left { right: 100%; transform-origin: right; transform: rotateY(58deg); }
+.showroom-wall-right { left: 100%; transform-origin: left; transform: rotateY(-58deg); }
+.showroom-floor {
+  position: absolute;
+  top: 100%;
+  height: 220px;
+  width: 140%;
+  left: -20%;
+  transform: rotateX(68deg);
+  transform-origin: top;
+  background: repeating-linear-gradient(90deg, #455a70 0 2px, #2b3e51 3px 89px);
+}
+.showroom-cabinet {
+  position: relative;
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  background: linear-gradient(110deg, #30465c, #141f2e 60%, #34495c);
+  border: 1px solid #648097;
+  border-top: 9px solid #8199ab;
+  box-shadow: 0 20px 30px #090f19a8;
+}
+.showroom-room .showroom-tier {
+  background: radial-gradient(ellipse at top, #dfe6ea, #8e9fad);
+  border-radius: 0;
+  gap: 0;
+  padding: 0;
+  box-shadow: inset 0 14px 32px #0d243969;
+}
+.showroom-product .gem-card-media {
+  background: radial-gradient(ellipse at 50% 25%, #f4f4ef 0%, #c1cbd0 80%);
+  box-shadow: inset 0 5px 13px #15304950;
+  padding-top: 10px;
+}
+.showroom-product .gem-card-image { filter: none; mix-blend-mode: multiply; }
+.showroom-product .gem-card-media::after {
+  height: 24px;
+  background: linear-gradient(#b8c9d5, #f7f0d7 42%, #475e73 45%, #172b40 100%);
+}
+.showroom-product .gem-card-info {
+  display: block;
+  background: #152538;
+  color: #fff;
+  padding: 10px 7px;
+}
+.showroom-product .gem-card-name { color: #fff; font-size: clamp(.75rem, 1.1vw, .92rem); margin: 3px 0 0; }
+.showroom-product .gem-card-brand { color: #d4c7a7; font-size: .66rem; }
+.showroom-product .gem-card-category, .showroom-product .gem-card-cta { display: none; }
+.showroom-shelf .gem-catalog-status, .showroom-gallery .gem-catalog-status { color: var(--ink); background: #fff; }
+.showroom-room-hint { text-align: center; margin-inline: auto; }
+@media (max-width: 800px) {
+  .showroom-page .showroom-gallery { padding: 20px 9% 64px; }
+  .showroom-cabinet { padding: 8px; }
+  #showroomShelfProducts { padding-inline: 12%; scroll-padding-inline: 12%; }
+  #showroomShelfProducts .showroom-product { flex-basis: 61%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .showroom-room { transition: none; }
+  #showroomShelfProducts .gem-card-link { transform: none; }
+}

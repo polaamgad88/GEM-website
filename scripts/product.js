@@ -6,10 +6,6 @@
     const title = document.getElementById("productTitle");
     if (!title) return;
     const image = document.getElementById("mainProductImg");
-    image?.addEventListener('gem-image-unavailable', () => {
-      const main = document.querySelector('main');
-      if (main) C.status(main, 'This product is temporarily hidden while its photo is unavailable.');
-    });
     const subtitle = document.getElementById("productSubtitle");
     const description = document.getElementById("productDescription");
     const features = document.getElementById("featuresContainer");
@@ -37,7 +33,7 @@
         }
         const result = await C.request(`/product/${encodeURIComponent(id)}`);
         const product = C.normalizeProduct(result.data);
-        if (!product || product.id !== id || !C.visibleProduct(product)) {
+        if (!product || product.id !== id) {
           const error = new Error("Product unavailable");
           error.status = 404;
           throw error;

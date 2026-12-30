@@ -4,8 +4,7 @@
   const C = GemCatalog;
   const $ = (selector) => document.querySelector(selector);
   const SORT = { az: "alpha_asc", za: "alpha_desc", new: "date_new_old", old: "date_old_new" };
-  const state = { q: "", brands: [], types: [], sort: "alpha_asc", page: 0, totalPages: 1, pageSize: 20, pending: [] };
-  let pages = [], currentPage = 0;
+  const state = { q: "", brands: [], types: [], sort: "alpha_asc", page: 1, totalPages: 1 };
   let container,
     more,
     active,
@@ -13,7 +12,6 @@
     loading = false;
   function readUrl() {
     const p = new URLSearchParams(location.search);
-    state.pageSize = [20,50,100].includes(Number(p.get("per_page"))) ? Number(p.get("per_page")) : 20;
     state.q = C.clean(p.get("q")).slice(0, 200);
     state.brands = C.options(
       p
@@ -44,7 +42,6 @@
     state.brands.forEach((v) => p.append("brand", v));
     state.types.forEach((v) => p.append("type", v));
     if (state.sort !== "alpha_asc") p.set("sort", state.sort);
-    p.set("per_page", String(state.pageSize));
     return p;
   }
   function syncUrl() {
@@ -67,37 +64,17 @@
               values.some((v) => C.key(v) === C.key(x)),
             )),
         );
-    if ($("#pageSize")) $("#pageSize").value = String(state.pageSize);
     const sort = $(".sort-dropdown");
     if (sort) sort.value = Object.keys(SORT).find((k) => SORT[k] === state.sort) || "az";
   }
-  function showPage(index) {
-    currentPage = index;
-    C.render(container, pages[index] || []);
-    $("#result").textContent = (pages[index]?.length || 0) + " products · Page " + (index + 1);
-    setMore(state.pending.length > 0 || state.page < state.totalPages);
-  }
   function setMore(visible) {
     if (!more) return;
-    more.hidden = false;
-    more.disabled = loading || (!visible && currentPage >= pages.length - 1);
-    more.textContent = "Next →";
-    const prev = $("#previousProductsPage");
-    if (prev) prev.disabled = loading || currentPage === 0;
-    const numbers = $("#productPageNumbers");
-    if (numbers) {
-      numbers.replaceChildren();
-      for (let i = Math.max(0,currentPage-2); i < Math.min(pages.length,currentPage+3); i++) {
-        const button=C.node("button","gem-retry",String(i+1));button.type="button";
-        button.disabled=loading;button.setAttribute("aria-label","Page "+(i+1));
-        if(i===currentPage)button.setAttribute("aria-current","page");
-        button.onclick=()=>{showPage(i);container.scrollIntoView({block:"start"});};
-        numbers.append(button);
-      }
-    }
+    more.hidden = !visible;
+    more.disabled = loading;
+    more.setAttribute("aria-disabled", String(loading));
   }
   async function load(append = false) {
-    if (!container || (append && (loading || state.page >= state.totalPages && !state.pending.length))) return;
+    if (!container || (append && (loading || state.page >= state.totalPages))) return;
     document.querySelector(".gem-append-error")?.remove();
     chips();
     active?.abort();
@@ -107,10 +84,8 @@
     const page = append ? state.page + 1 : 1;
     if (!append) {
       $("#result").textContent = "Loading products…";
-      pages = []; currentPage = 0;
       seen = new Set();
-      state.page = 0;
-      state.pending = [];
+      state.page = 1;
       state.totalPages = 1;
       setMore(false);
       C.status(container, "Loading products…", null, true);
@@ -120,30 +95,20 @@
       setMore(true);
     }
     try {
-      const list = [];
-      while (list.length < state.pageSize) {
-        while (state.pending.length && list.length < state.pageSize) {
-          const item = state.pending.shift();
-          if (!seen.has(item.id)) { seen.add(item.id); list.push(item); }
-        }
-        if (list.length >= state.pageSize || state.page >= state.totalPages) break;
-        const p = parameters();
-        p.set("sort", state.sort);
-        p.set("page", String(state.page + 1));
-        // Keep the first catalog response small. The old 100-row request made
-        // the catalog wait on a large payload even though only 20 cards are
-        // visible; fetch another page only when photo filtering needs it.
-        p.set("per_page", "25");
-        const data = await C.request("/shop", {params:p, signal:controller.signal});
-        if (active !== controller) return;
-        const total = Number(data.pagination?.total_pages);
-        state.totalPages = Number.isFinite(total) && total >= 1 ? Math.floor(total) : 1;
-        state.page++;
-        state.pending.push(...C.products(data.data));
-      }
+      const p = parameters();
+      p.set("sort", state.sort);
+      p.set("page", String(page));
+      p.set("per_page", "25");
+      const data = await C.request("/shop", { params: p, signal: controller.signal });
+      if (active !== controller) return;
+      const list = C.products(data.data).filter((item) => !seen.has(item.id));
+      list.forEach((item) => seen.add(item.id));
+      const total = Number(data.pagination?.total_pages);
+      state.totalPages = Number.isFinite(total) && total >= 1 ? Math.floor(total) : 1;
+      state.page = page;
       if (append && list.length) container.querySelector(".gem-catalog-status")?.remove();
-      if (list.length || !pages.length) pages.push(list);
-      showPage(pages.length - 1);
+      C.render(container, list, { append });
+      $("#result").textContent = seen.size + " products shown";
     } catch (error) {
       if (active !== controller) return;
       if (append) {
@@ -164,13 +129,9 @@
       if (active === controller) {
         loading = false;
         container.setAttribute("aria-busy", "false");
-        setMore(state.pending.length > 0 || state.page < state.totalPages);
+        setMore(state.page < state.totalPages);
       }
     }
-  }
-  async function awaitNextPage() {
-    await load(true);
-    container.scrollIntoView({block:"start"});
   }
   function filterGroup(label, name, values) {
     const group = C.node("details", "gem-filter-group");
@@ -228,8 +189,18 @@
     };
     if (!host.childElementCount) display([], []);
     else syncControls();
-    // The page already ships the complete filter snapshot. Avoid two extra
-    // metadata requests before the catalog can render.
+    try {
+      const [brands, types] = await Promise.all(
+        ["brand", "type"].map((k) => C.metadata(k).catch(() => [])),
+      );
+      if (
+        !host.contains(document.activeElement) &&
+        [...brands, ...types].some((t) => ![...snapshot.brand, ...snapshot.type].includes(t))
+      )
+        display(brands, types);
+    } catch (_) {
+      C.status(host, "Filters are temporarily unavailable.", filters);
+    }
   }
   function changeFilter(event) {
     const el = event.target;
@@ -369,21 +340,8 @@
   document.addEventListener("DOMContentLoaded", () => {
     container = $("#productsContainer");
     more = $("#viewMoreProductsBtn");
-    if (more) {
-      const nav=C.node("nav","catalog-pagination");nav.setAttribute("aria-label","Catalog pages");
-      const prev=C.node("button","gem-retry","← Previous");prev.id="previousProductsPage";prev.type="button";
-      prev.onclick=()=>{if(currentPage>0){showPage(currentPage-1);container.scrollIntoView({block:"start"});}};
-      const numbers=C.node("span");numbers.id="productPageNumbers";
-      more.before(nav);nav.append(prev,numbers,more);
-      nav.style.cssText="display:flex;justify-content:center;align-items:center;gap:12px;flex-wrap:wrap;margin:32px 0";
-    }
     initSearch();
     if (!container) return;
-    const sizeLabel = C.node("label", "", "Products per page ");
-    const size = C.node("select"); size.id="pageSize";
-    [20,50,100].forEach(n => {const option=C.node("option","",String(n));option.value=String(n);size.append(option);});
-    sizeLabel.append(size); $(".sort-dropdown").parentElement.before(sizeLabel);
-    size.onchange=()=>{state.pageSize=Number(size.value);syncUrl();load();};
     readUrl();
     syncControls();
     setMore(false);
@@ -397,8 +355,7 @@
     $("#view").onchange = (e) => (container.dataset.view = e.target.value);
     more?.addEventListener("click", (e) => {
       e.preventDefault();
-      if (currentPage < pages.length - 1) showPage(currentPage + 1);
-      else awaitNextPage();
+      load(true);
     });
     const reset = C.node("button", "gem-retry gem-reset", "Clear filters");
     reset.type = "button";

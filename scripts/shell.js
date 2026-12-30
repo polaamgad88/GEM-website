@@ -40,7 +40,7 @@ function navigation() {
      <a href="shop.html">Catalog</a>
      <details id="brandMenu"><summary>Brands</summary><div class="nav-panel" id="brandPanel"><label for="brandSearch">Find a brand</label><input id="brandSearch" type="search" placeholder="Search 100+ brands" autocomplete="off"><div id="featuredBrands" class="nav-brand-links"></div><p id="brandEmpty" hidden>No brands found.</p></div></details>
      <details id="categoryMenu"><summary>Categories</summary><div class="nav-panel" id="mega"></div></details>
-     <a href="about.html">About us</a><a href="showroom.html">Showroom</a><a href="index.html#reels">Reels</a><a href="events.html">Events</a>
+     <a href="about.html">About us</a><a href="index.html#reels">Reels</a><a href="events.html">Events</a>
      <a class="mobile-store-link" href="https://gihanbeauty.com/" rel="noopener noreferrer">Visit our store ↗</a>
    </nav>`;
   social($("#headerSocial"), socials);

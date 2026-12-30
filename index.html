@@ -22,7 +22,8 @@
     <script src="./scripts/products.js?v=20261228.5" defer></script>
     <script src="./scripts/misses.js?v=20261228.5" defer></script>
     <script src="./scripts/home.js?v=20261229.1" defer></script>
-    <script src="./scripts/showroom.js?v=20261230.1" defer></script>
+    <link rel="stylesheet" href="./styles/showroom.css?v=20261230.2" />
+    <script src="./scripts/showroom.js?v=20261230.2" defer></script>
     <script src="./scripts/reels.js?v=20261228.6" defer></script>
   <link rel="stylesheet" href="styles/refresh.css?v=20261229.3"><script src="scripts/refresh.js?v=20261229.2" defer></script></head>
   <body data-page="index">
@@ -62,7 +63,7 @@
       </section>
       <section class="showroom-home" aria-labelledby="showroomTitle">
         <div class="row"><div><p class="eyebrow">GEM COLLECTIONS</p><h2 id="showroomTitle">The beauty showroom</h2><p>Discover a rotating shelf of products from our brands.</p></div><a class="button outline" href="showroom.html">Explore full showroom →</a></div>
-        <div class="showroom-shelf"><div class="showroom-rail"></div><div id="showroomShelfProducts" class="showroom-products" role="list"></div></div>
+        <div class="showroom-shelf"><div id="showroomShelfProducts" class="showroom-products" tabindex="0" aria-label="Swipeable product shelf" role="list"></div></div>
         <div class="showroom-controls"><button id="showroomPrev" type="button" aria-label="Previous showroom products">←</button><span id="showroomDots" aria-hidden="true"></span><button id="showroomNext" type="button" aria-label="Next showroom products">→</button></div>
       </section>
       <section class="top-products"><div class="row"><h2>Top Products</h2><div class="top-controls"><button id="topPrev" aria-label="Previous brand">←</button><select id="topBrand" aria-label="Top products brand"></select><button id="topNext" aria-label="Next brand">→</button></div></div><div class="top-products-layout"><a id="topCampaign" href="shop.html?brand=Disaar"><img id="topCampaignImage" src="assets/disaar-bg.webp" alt="Disaar campaign" loading="lazy"></a><div id="top" class="top-product-cards grid" role="list"></div></div></section>

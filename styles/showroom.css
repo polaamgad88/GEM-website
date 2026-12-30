@@ -102,12 +102,27 @@
 }
 .showroom-page .showroom-gallery {
   display: block;
+  position: relative;
   perspective: 1000px;
   overflow: hidden;
-  border-radius: 20px;
-  padding: 28px 13% 74px;
+  border: 1px solid #e4e7eb;
+  border-radius: 50% 50% 24px 24px / clamp(60px, 12vw, 190px) clamp(60px, 12vw, 190px) 24px 24px;
+  padding: clamp(72px, 10vw, 152px) 13% 74px;
+  color: var(--ink);
+  background: radial-gradient(ellipse at 50% 12%, #fff 25%, #f7f8f9 63%, #e4e8ec);
+  box-shadow: inset 0 8px 32px #53657a22;
   touch-action: pan-y;
   cursor: grab;
+}
+.showroom-page .showroom-gallery::before {
+  content: "";
+  position: absolute;
+  inset: 2% 4% 0;
+  border-radius: 50% 50% 0 0 / clamp(52px, 11vw, 170px) clamp(52px, 11vw, 170px) 0 0;
+  border: clamp(6px, 1vw, 16px) solid #fff;
+  border-bottom: 0;
+  box-shadow: 0 -4px 16px #53657a18, inset 0 6px 18px #53657a23;
+  pointer-events: none;
 }
 .showroom-room {
   position: relative;
@@ -173,8 +188,36 @@
 .showroom-product .gem-card-category, .showroom-product .gem-card-cta { display: none; }
 .showroom-shelf .gem-catalog-status, .showroom-gallery .gem-catalog-status { color: var(--ink); background: #fff; }
 .showroom-room-hint { text-align: center; margin-inline: auto; }
+.showroom-room .showroom-wall {
+  border-radius: 42% 42% 0 0 / 16% 16% 0 0;
+  background: linear-gradient(90deg, #e5e9ee, #fff);
+}
+.showroom-room .showroom-wall-right { background: linear-gradient(270deg, #e5e9ee, #fff); }
+.showroom-room .showroom-floor {
+  background: radial-gradient(ellipse at 50% 0%, #d6dce2, #fcfcfd 76%);
+}
+.showroom-room .showroom-cabinet {
+  border-color: #e4e7eb;
+  border-radius: 16px 16px 8px 8px;
+  background: #fff;
+  box-shadow: 0 16px 26px #596f862b;
+}
+.showroom-room .showroom-tier {
+  background: #f7f8fa;
+  box-shadow: inset 0 8px 22px #53657a19;
+}
+.showroom-room .gem-card-media {
+  background: radial-gradient(ellipse at 50% 15%, #fff, #f0f2f5);
+  box-shadow: none;
+}
+.showroom-room .gem-card-media::after {
+  background: linear-gradient(#fff, #f1f3f5 44%, #dce2e8 47%, #cfd6df);
+}
+.showroom-room .gem-card-info { background: #fff; }
+.showroom-room .gem-card-name { color: var(--ink); }
+.showroom-room .gem-card-brand { color: #526477; }
 @media (max-width: 800px) {
-  .showroom-page .showroom-gallery { padding: 20px 9% 64px; }
+  .showroom-page .showroom-gallery { padding: 68px 9% 64px; }
   .showroom-cabinet { padding: 8px; }
   #showroomShelfProducts { padding-inline: 12%; scroll-padding-inline: 12%; }
   #showroomShelfProducts .showroom-product { flex-basis: 61%; }
